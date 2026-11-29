@@ -2,6 +2,7 @@
     x:Class="MedSystem.App.Pages.StudentCardPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:MedSystem.App.UI"
     xmlns:local="using:MedSystem.App.Pages"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -49,6 +50,7 @@
                 <Button x:Name="NewAppealButton" Content="+ Новое обращение"
                         Style="{StaticResource AccentButtonStyle}"
                         Click="NewAppealButton_Click" IsEnabled="False" />
+                <ui:PreviewToggleButton />
             </StackPanel>
         </Grid>
 
@@ -147,6 +149,7 @@
                 <Rectangle Grid.Row="1" Height="1" HorizontalAlignment="Stretch"
                            Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
                 <ListView x:Name="AppealsList" Grid.Row="2" Margin="4,2,4,6" SelectionMode="Single"
+                          IsItemClickEnabled="True" ItemClick="AppealsList_ItemClick"
                           IsDoubleTapEnabled="True" DoubleTapped="AppealsList_DoubleTapped">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:StudentAppealRow">

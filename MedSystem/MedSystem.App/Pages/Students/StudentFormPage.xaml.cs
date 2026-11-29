@@ -13,10 +13,11 @@ using MedSystem.Data.Repositories;
 namespace MedSystem.App.Pages
 {
     /// <summary>Форма добавления/редактирования студента.
-    /// Параметр навигации: long id студента; 0 — новый.</summary>
+    /// При обычной навигации параметр long задаёт ID студента; 0 — новый.</summary>
     public sealed partial class StudentFormPage : Page
     {
         private long _studentId;
+        private InlineEditRequest? _inlineEdit;
         private readonly List<string> _specialties = new();
         private bool _allowEmptyRegistration;
         private List<Group> _groups = new();
@@ -29,22 +30,62 @@ namespace MedSystem.App.Pages
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
-            _studentId = e.Parameter is long id ? id : 0;
+            InitializeForm(e.Parameter is long id ? id : 0);
+        }
+
+        internal void ShowInlineEdit(InlineEditRequest request)
+        {
+            _inlineEdit = request;
+            if (!InitializeForm(request.Id))
+                throw new InvalidOperationException("Студент больше не доступен для редактирования.");
+
+            if (request.Field == RecordFieldKey.Dispensary)
+            {
+                ConvertLegacyButton.Visibility = Visibility.Collapsed;
+                SpecialtyCatalogButton.Visibility = Visibility.Collapsed;
+            }
+
+            FrameworkElement[] inputs = request.Field switch
+            {
+                RecordFieldKey.Name => [LastNameBox, FirstNameBox, MiddleNameBox],
+                RecordFieldKey.BirthDate => [BirthDateBox],
+                RecordFieldKey.Group => [GroupBox],
+                RecordFieldKey.Oms => [OmsBox],
+                RecordFieldKey.Address => [AddressBox],
+                RecordFieldKey.MedicalExam => [MedicalExamBox],
+                RecordFieldKey.Fluorography => [FluorographyBox],
+                RecordFieldKey.HealthGroup => [HealthGroupBox],
+                RecordFieldKey.Dispensary => [DispensaryToggle, ObservationsPanel],
+                _ => throw new ArgumentOutOfRangeException(nameof(request.Field)),
+            };
+            InlineFieldEditor.Configure(request, this, StudentFormFooter, inputs);
+        }
+
+        private bool InitializeForm(long studentId)
+        {
+            _studentId = studentId;
 
             _specialties.Clear();
             _specialties.AddRange(SpecialtyRepository.GetAll());
             _groups = GroupRepository.GetAll();
             _groups.Insert(0, new Group { Name = "Не указана" });
+            var student = _studentId > 0 ? StudentRepository.GetById(_studentId) : null;
+            if (_inlineEdit?.Field == RecordFieldKey.Group && student is { GroupId: > 0 }
+                && !_groups.Any(group => group.Id == student.GroupId))
+            {
+                _groups.Add(new Group { Id = student.GroupId, Name = $"{student.GroupName} (текущая)" });
+            }
             GroupBox.ItemsSource = _groups;
             GroupBox.SelectedIndex = 0;
 
             if (_studentId > 0)
             {
                 TitleText.Text = "Редактирование студента";
-                var s = StudentRepository.GetById(_studentId);
-                if (s != null)
-                    FillForm(s);
+                if (student != null)
+                    FillForm(student);
             }
+
+            return studentId <= 0 || student != null;
         }
 
         private void FillForm(Student s)
@@ -103,7 +144,7 @@ namespace MedSystem.App.Pages
         private void AddObservation(DispensaryObservation observation)
         {
             var editor = new ObservationEditor();
-            editor.Initialize(this, _specialties, observation);
+            editor.Initialize(this, _specialties, observation, compact: _inlineEdit != null);
             editor.RemoveRequested += (_, _) => ObservationRows.Children.Remove(editor);
             ObservationRows.Children.Add(editor);
         }
@@ -143,14 +184,25 @@ namespace MedSystem.App.Pages
                 : new(),
         };
 
-        private async void SaveButton_Click(object sender, RoutedEventArgs e)
+        private List<string> ValidateStudentForm(Student student)
         {
-            var student = CollectForm();
-
             var errors = Validators.ValidateStudent(student);
             if (student.IsOnDispensaryRegister && student.Observations.Count == 0 && !_allowEmptyRegistration
                 && student.DispensaryDetails.Length == 0)
                 errors.Add("Добавьте наблюдение со специальностью врача и диагнозом по МКБ.");
+            return errors;
+        }
+
+        private async void SaveButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_inlineEdit is { } request)
+            {
+                await SaveInlineAsync(request);
+                return;
+            }
+
+            var student = CollectForm();
+            var errors = ValidateStudentForm(student);
             if (errors.Count > 0)
             {
                 await Dialogs.ErrorsAsync(this, errors);
@@ -188,8 +240,109 @@ namespace MedSystem.App.Pages
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
-            if (Frame.CanGoBack)
+            if (_inlineEdit is { } request)
+                request.Complete(false);
+            else if (Frame.CanGoBack)
                 Frame.GoBack();
+        }
+
+        private async Task SaveInlineAsync(InlineEditRequest request)
+        {
+            request.IsSaving = true;
+            SaveButton.IsEnabled = CancelButton.IsEnabled = false;
+            var saved = false;
+            try
+            {
+                var student = await Task.Run(() => StudentRepository.GetById(request.Id));
+                if (student == null)
+                {
+                    request.ShowError("Студент больше не доступен для редактирования.");
+                    return;
+                }
+
+                var field = request.Field;
+                var updateCheckup = field is RecordFieldKey.MedicalExam or RecordFieldKey.Fluorography;
+                ApplyInlineField(student, field);
+                var errors = updateCheckup
+                    ? Validators.ValidateCheckupDates(field == RecordFieldKey.MedicalExam ? student.MedicalExamDate : "",
+                        field == RecordFieldKey.Fluorography ? student.FluorographyDate : "")
+                    : ValidateStudentForm(student);
+                if (errors.Count > 0)
+                {
+                    request.ShowErrors(errors);
+                    return;
+                }
+
+                if (field is RecordFieldKey.Name or RecordFieldKey.BirthDate or RecordFieldKey.Oms)
+                {
+                    var duplicates = await Task.Run(() => StudentRepository.FindDuplicates(student));
+                    if (duplicates.Count > 0 && !request.ConfirmDuplicates(duplicates))
+                        return;
+                }
+
+                await Task.Run(() =>
+                {
+                    if (!updateCheckup)
+                        StudentRepository.Update(student, updateDispensary: field == RecordFieldKey.Dispensary);
+                    else if (!StudentRepository.UpdateCheckupDates(student.Id, student.MedicalExamDate, student.FluorographyDate))
+                        throw new InvalidOperationException("Студент больше не доступен для редактирования.");
+                });
+                saved = true;
+            }
+            catch (Exception ex)
+            {
+                request.ShowError($"Ошибка базы данных: {ex.Message}");
+            }
+            finally
+            {
+                SaveButton.IsEnabled = CancelButton.IsEnabled = true;
+                request.IsSaving = false;
+            }
+
+            if (saved)
+                request.Complete(true);
+        }
+
+        private void ApplyInlineField(Student student, RecordFieldKey field)
+        {
+            switch (field)
+            {
+                case RecordFieldKey.Name:
+                    student.LastName = LastNameBox.Text.Trim();
+                    student.FirstName = FirstNameBox.Text.Trim();
+                    student.MiddleName = MiddleNameBox.Text.Trim();
+                    break;
+                case RecordFieldKey.BirthDate:
+                    student.BirthDate = BirthDateBox.Text.Trim();
+                    break;
+                case RecordFieldKey.Group:
+                    student.GroupId = GroupBox.SelectedValue is long id ? id : 0;
+                    break;
+                case RecordFieldKey.Oms:
+                    student.Oms = OmsBox.Text.Trim();
+                    break;
+                case RecordFieldKey.Address:
+                    student.Address = AddressBox.Text.Trim();
+                    break;
+                case RecordFieldKey.MedicalExam:
+                    student.MedicalExamDate = MedicalExamBox.Text.Trim();
+                    break;
+                case RecordFieldKey.Fluorography:
+                    student.FluorographyDate = FluorographyBox.Text.Trim();
+                    break;
+                case RecordFieldKey.HealthGroup:
+                    student.HealthGroup = (HealthGroupBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+                    break;
+                case RecordFieldKey.Dispensary:
+                    student.IsOnDispensaryRegister = DispensaryToggle.IsOn;
+                    student.DispensaryDetails = DispensaryToggle.IsOn ? LegacyDetailsBox.Text : "";
+                    student.Observations = DispensaryToggle.IsOn
+                        ? ObservationRows.Children.OfType<ObservationEditor>().Select(editor => editor.Collect()).ToList()
+                        : new();
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(field));
+            }
         }
     }
 }

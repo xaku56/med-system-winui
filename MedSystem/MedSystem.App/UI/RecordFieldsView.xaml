@@ -1,0 +1,27 @@
+<UserControl
+    x:Class="MedSystem.App.UI.RecordFieldsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MedSystem.App.UI">
+    <ItemsControl x:Name="Fields">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:RecordFieldRow">
+                <Grid>
+                    <StackPanel Spacing="2" Padding="{x:Bind ReadPadding}" Visibility="{x:Bind ReadVisibility}">
+                        <TextBlock Text="{x:Bind Field.Label}" TextWrapping="Wrap" FontSize="12" Opacity="0.6" />
+                        <TextBlock Text="{x:Bind Field.DisplayValue}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                    <Button Tag="{x:Bind Field}" Visibility="{x:Bind EditVisibility}" Click="EditField_Click"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,6"
+                            Background="Transparent" BorderThickness="0" AutomationProperties.Name="{x:Bind EditName}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{x:Bind Field.Label}" TextWrapping="Wrap" FontSize="12" Opacity="0.6" />
+                            <TextBlock Text="{x:Bind Field.DisplayValue}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+                    <ContentControl Visibility="Collapsed" HorizontalContentAlignment="Stretch" />
+                </Grid>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

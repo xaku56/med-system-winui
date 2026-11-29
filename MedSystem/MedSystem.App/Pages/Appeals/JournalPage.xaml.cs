@@ -6,6 +6,7 @@ using MedSystem.Core.Models;
 using MedSystem.Data.Repositories;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace MedSystem.App.Pages;
@@ -28,7 +29,7 @@ public sealed class JournalRow
     private static string OrDash(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 }
 
-public sealed partial class JournalPage : Page
+public sealed partial class JournalPage : Page, IRecordRefresh
 {
     private readonly LatestLoad _loader = new();
     private bool _isActive;
@@ -39,6 +40,8 @@ public sealed partial class JournalPage : Page
         NavigationCacheMode = NavigationCacheMode.Required;
         DayPicker.Date = DateTimeOffset.Now;
     }
+
+    void IRecordRefresh.RefreshRecords() => LoadDay();
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -62,6 +65,7 @@ public sealed partial class JournalPage : Page
 
     private void LoadDay()
     {
+        (App.CurrentWindow as MainWindow)?.RefreshPreview();
         _loader.Cancel();
         ErrorBar.IsOpen = false;
         JournalList.ItemsSource = null;
@@ -95,6 +99,12 @@ public sealed partial class JournalPage : Page
     private void JournalList_ItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is JournalRow row)
+            (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Appeal, row.Appeal.Id);
+    }
+
+    private void JournalRow_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (!e.Handled && sender is FrameworkElement { DataContext: JournalRow row })
             Frame.Navigate(typeof(AppealFormPage), row.Appeal.Id);
     }
 

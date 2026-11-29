@@ -212,7 +212,9 @@ public static class StudentRepository
         }
     }
 
-    public static void Update(Student s)
+    public static void Update(Student s) => Update(s, updateDispensary: true);
+
+    public static void Update(Student s, bool updateDispensary)
     {
         using var conn = Db.Open();
         using var tx = conn.BeginTransaction();
@@ -224,20 +226,39 @@ public static class StudentRepository
                 address = $address,
                 medical_exam_date = $medicalExamDate, fluorography_date = $fluorographyDate,
                 health_group = $healthGroup,
-                dispensary_registered = $dispensaryRegistered,
-                dispensary_details = $dispensaryDetails
+                dispensary_registered = CASE WHEN $updateDispensary THEN $dispensaryRegistered ELSE dispensary_registered END,
+                dispensary_details = CASE WHEN $updateDispensary THEN $dispensaryDetails ELSE dispensary_details END
             WHERE id = $id AND deleted_at IS NULL
             """;
         AddParameters(cmd, s);
         cmd.Parameters.AddWithValue("$id", s.Id);
+        cmd.Parameters.AddWithValue("$updateDispensary", updateDispensary);
         if (cmd.ExecuteNonQuery() != 1)
             throw new InvalidOperationException("Студент больше не доступен для редактирования.");
 
-        cmd.CommandText = "DELETE FROM student_observations WHERE student_id = $id";
-        cmd.ExecuteNonQuery();
-        if (s.IsOnDispensaryRegister)
-            InsertObservations(conn, s.Id, s.Observations);
+        if (updateDispensary)
+        {
+            cmd.CommandText = "DELETE FROM student_observations WHERE student_id = $id";
+            cmd.ExecuteNonQuery();
+            if (s.IsOnDispensaryRegister)
+                InsertObservations(conn, s.Id, s.Observations);
+        }
         tx.Commit();
+    }
+
+    public static bool UpdateCheckupDates(long id, string medicalExamDate, string fluorographyDate)
+    {
+        using var conn = Db.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE students
+            SET medical_exam_date = $medicalExamDate, fluorography_date = $fluorographyDate
+            WHERE id = $id AND deleted_at IS NULL
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$medicalExamDate", medicalExamDate);
+        cmd.Parameters.AddWithValue("$fluorographyDate", fluorographyDate);
+        return cmd.ExecuteNonQuery() == 1;
     }
 
     private static void InsertObservations(SqliteConnection conn, long studentId, List<DispensaryObservation> observations)

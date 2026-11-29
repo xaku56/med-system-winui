@@ -76,9 +76,7 @@ public static class Validators
 
         CheckDigits(errors, e.Oms, "ОМС", 16);
         CheckText(errors, e.Address, "Адрес проживания", maxLength: 255, required: false);
-        CheckDate(errors, e.SanminimumDate, "Дата санминимума", required: false);
-        CheckDate(errors, e.MedicalExamDate, "Дата медосмотра", required: false);
-        CheckDate(errors, e.FluorographyDate, "Дата флюорографии", required: false);
+        CheckCheckupDates(errors, e.MedicalExamDate, e.FluorographyDate, e.SanminimumDate);
 
         return errors;
     }
@@ -93,8 +91,7 @@ public static class Validators
         CheckDate(errors, s.BirthDate, "Дата рождения", required: false);
 
         CheckDigits(errors, s.Oms, "ОМС", 16);
-        CheckDate(errors, s.MedicalExamDate, "Дата медосмотра", required: false);
-        CheckDate(errors, s.FluorographyDate, "Дата флюорографии", required: false);
+        CheckCheckupDates(errors, s.MedicalExamDate, s.FluorographyDate);
         CheckText(errors, s.HealthGroup, "Группа здоровья", maxLength: 100, required: false);
         CheckText(errors, s.DispensaryDetails, "У кого состоит на учёте", maxLength: 255, required: false);
         foreach (var observation in s.Observations)
@@ -112,9 +109,7 @@ public static class Validators
         var errors = new List<string>();
         CheckText(errors, m.Name, "Название", maxLength: 255);
         CheckText(errors, m.Dosage, "Дозировка", maxLength: 64);
-        if (m.Quantity < 0)
-            errors.Add("Поле 'Количество' не может быть отрицательным.");
-        CheckDate(errors, m.ExpirationDate, "Срок годности");
+        CheckMedicineStock(errors, m.Quantity, m.ExpirationDate);
         return errors;
     }
 
@@ -130,7 +125,7 @@ public static class Validators
         CheckDate(errors, a.BirthDate, "Дата рождения", required: false);
         CheckText(errors, a.ParentPhone, "Телефон родителя", maxLength: 20, required: false);
         CheckText(errors, a.GroupName, "Группа / принадлежность", maxLength: 64, required: false);
-        CheckText(errors, a.Complaints, "Жалобы", maxLength: ComplaintTemplates.MaxLength);
+        CheckAppealComplaints(errors, a.Complaints);
         CheckRange(errors, a.HeightCm, "Рост, см", 50, 250);
         CheckRange(errors, a.WeightKg, "Вес, кг", 10, 300);
         CheckRange(errors, a.Temperature, "Температура, °C", 34, 43);
@@ -144,11 +139,55 @@ public static class Validators
         CheckRange(errors, a.Saturation, "Сатурация, %", 50, 100);
         // В обращении сохраняется «код - наименование» из справочника МКБ.
         CheckText(errors, a.Diagnosis, "Диагноз", maxLength: 10 + 3 + 255, required: false);
-        CheckText(errors, a.ActionsRecommendations, "Действия и рекомендации", maxLength: 2000, required: false);
+        CheckAppealRecommendations(errors, a.ActionsRecommendations);
+        return errors;
+    }
+
+    public static List<string> ValidateCheckupDates(string medicalExamDate, string fluorographyDate, string? sanminimumDate = null)
+    {
+        var errors = new List<string>();
+        CheckCheckupDates(errors, medicalExamDate, fluorographyDate, sanminimumDate);
+        return errors;
+    }
+
+    public static List<string> ValidateMedicineStock(long quantity, string expirationDate)
+    {
+        var errors = new List<string>();
+        CheckMedicineStock(errors, quantity, expirationDate);
+        return errors;
+    }
+
+    public static List<string> ValidateAppealNotes(string complaints, string actionsRecommendations)
+    {
+        var errors = new List<string>();
+        CheckAppealComplaints(errors, complaints);
+        CheckAppealRecommendations(errors, actionsRecommendations);
         return errors;
     }
 
     // ── Вспомогательные проверки ─────────────────────────────────────
+
+    private static void CheckCheckupDates(List<string> errors, string medicalExamDate, string fluorographyDate,
+        string? sanminimumDate = null)
+    {
+        if (sanminimumDate != null)
+            CheckDate(errors, sanminimumDate, "Дата санминимума", required: false);
+        CheckDate(errors, medicalExamDate, "Дата медосмотра", required: false);
+        CheckDate(errors, fluorographyDate, "Дата флюорографии", required: false);
+    }
+
+    private static void CheckMedicineStock(List<string> errors, long quantity, string expirationDate)
+    {
+        if (quantity < 0)
+            errors.Add("Поле 'Количество' не может быть отрицательным.");
+        CheckDate(errors, expirationDate, "Срок годности");
+    }
+
+    private static void CheckAppealComplaints(List<string> errors, string complaints) =>
+        CheckText(errors, complaints, "Жалобы", maxLength: ComplaintTemplates.MaxLength);
+
+    private static void CheckAppealRecommendations(List<string> errors, string actionsRecommendations) =>
+        CheckText(errors, actionsRecommendations, "Действия и рекомендации", maxLength: 2000, required: false);
 
     private static void CheckText(List<string> errors, string value, string label, int maxLength = 0, bool required = true)
     {

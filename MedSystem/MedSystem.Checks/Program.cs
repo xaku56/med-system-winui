@@ -496,6 +496,8 @@ try
     ExpectFailure<InvalidDataException>(() => IcdImport.Read(new StringReader("A00\n")), "reject missing ICD name");
 
     checks += AppealFeatureChecks.Run();
+    checks += RecordDetailsChecks.Run();
+    checks += QuickEditChecks.Run();
     StudentImportChecks.Run();
     checks++;
     MedicalChecks.Run();

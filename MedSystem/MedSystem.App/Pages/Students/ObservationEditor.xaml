@@ -18,10 +18,13 @@
                     <FontIcon Glyph="&#xE70D;" FontSize="14" />
                 </Button>
             </Grid>
-            <TextBlock Text="Диагноз по МКБ" />
+            <TextBlock x:Name="DiagnosisLabel" Text="Диагноз по МКБ" />
             <TextBlock x:Name="DiagnosisText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            <AutoSuggestBox x:Name="InlineDiagnosisBox" Header="Диагноз по МКБ" Visibility="Collapsed"
+                            PlaceholderText="Код или название" TextChanged="InlineDiagnosisBox_TextChanged"
+                            SuggestionChosen="InlineDiagnosisBox_SuggestionChosen" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Выбрать диагноз" Click="PickDiagnosis_Click" />
+                <Button x:Name="PickDiagnosisButton" Content="Выбрать диагноз" Click="PickDiagnosis_Click" />
                 <Button Content="Убрать наблюдение" Click="Remove_Click" />
             </StackPanel>
         </StackPanel>

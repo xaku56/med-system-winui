@@ -188,6 +188,23 @@ public static class EmployeeRepository
         cmd.ExecuteNonQuery();
     }
 
+    public static bool UpdateCheckupDates(long id, string sanminimumDate, string medicalExamDate, string fluorographyDate)
+    {
+        using var conn = Db.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE employees
+            SET sanminimum_date = $sanminimumDate, medical_exam_date = $medicalExamDate,
+                fluorography_date = $fluorographyDate
+            WHERE id = $id AND deleted_at IS NULL
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$sanminimumDate", sanminimumDate);
+        cmd.Parameters.AddWithValue("$medicalExamDate", medicalExamDate);
+        cmd.Parameters.AddWithValue("$fluorographyDate", fluorographyDate);
+        return cmd.ExecuteNonQuery() == 1;
+    }
+
     public static void MoveToTrash(long id) => TrashRepository.MoveToTrash("employee", id);
 
     public static void Archive(long id, string reason)

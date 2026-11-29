@@ -169,6 +169,21 @@ public static class AppealRepository
         cmd.ExecuteNonQuery();
     }
 
+    public static bool UpdateNotes(long id, string complaints, string actionsRecommendations)
+    {
+        using var conn = Db.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE appeals
+            SET complaints = $complaints, actions_recommendations = $actions
+            WHERE id = $id AND deleted_at IS NULL
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$complaints", complaints);
+        cmd.Parameters.AddWithValue("$actions", actionsRecommendations);
+        return cmd.ExecuteNonQuery() == 1;
+    }
+
     public static void MoveToTrash(long id) => TrashRepository.MoveToTrash("appeal", id);
 
     public static List<PersonOption> SearchPersons(string query, int limit = 20)

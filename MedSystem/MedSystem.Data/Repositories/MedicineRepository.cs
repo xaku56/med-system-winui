@@ -140,6 +140,21 @@ public static class MedicineRepository
         cmd.ExecuteNonQuery();
     }
 
+    public static bool UpdateStock(long id, long quantity, string expirationDate)
+    {
+        using var conn = Db.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE medicines
+            SET quantity = $quantity, expiration_date = $expirationDate
+            WHERE id = $id AND deleted_at IS NULL
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.Parameters.AddWithValue("$quantity", quantity);
+        cmd.Parameters.AddWithValue("$expirationDate", expirationDate);
+        return cmd.ExecuteNonQuery() == 1;
+    }
+
     public static void MoveToTrash(long id) => TrashRepository.MoveToTrash("medicine", id);
 
     /// <summary>

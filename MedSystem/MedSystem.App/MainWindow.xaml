@@ -3,11 +3,12 @@
     x:Class="MedSystem.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:MedSystem.App.UI"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid>
+    <Grid x:Name="RootLayout" KeyDown="RootLayout_KeyDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -31,7 +32,7 @@
             OpenPaneLength="220"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="True"
-            SelectionChanged="Nav_SelectionChanged">
+            ItemInvoked="Nav_ItemInvoked">
 
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Главная" Tag="home" IsSelected="True">
@@ -71,13 +72,51 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
-            <!-- Контент на «слое» со скруглённым углом, как в Параметрах Windows -->
-            <Border Background="{ThemeResource LayerFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1,1,0,0"
-                    CornerRadius="8,0,0,0">
-                <Frame x:Name="ContentFrame" />
-            </Border>
+            <SplitView x:Name="DetailsSplit" PanePlacement="Right" DisplayMode="Inline"
+                       PaneBackground="{ThemeResource NavigationViewExpandedPaneBackground}"
+                       IsPaneOpen="False" OpenPaneLength="340" SizeChanged="DetailsSplit_SizeChanged">
+                <SplitView.Pane>
+                <Grid Padding="16,24,16,16" RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="PreviewTitle" TextWrapping="Wrap"
+                                   Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+                        <Button x:Name="PreviewTitleEdit" Visibility="Collapsed" Click="PreviewTitleEdit_Click"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalAlignment="Center"
+                                Background="Transparent" BorderThickness="0" Padding="8,4">
+                            <TextBlock x:Name="PreviewTitleEditText" TextWrapping="Wrap"
+                                       Style="{StaticResource SubtitleTextBlockStyle}" />
+                        </Button>
+                        <ContentControl x:Name="PreviewTitleEditor" Visibility="Collapsed"
+                                        HorizontalContentAlignment="Stretch" />
+                        <Button Grid.Column="1" Click="ClosePreview_Click" Padding="8,6" VerticalAlignment="Center"
+                                ToolTipService.ToolTip="Скрыть предпросмотр" AutomationProperties.Name="Скрыть предпросмотр">
+                            <FontIcon Glyph="&#xE711;" FontSize="12" />
+                        </Button>
+                    </Grid>
+                    <Grid Grid.Row="1">
+                        <ScrollViewer x:Name="PreviewScroll" VerticalScrollBarVisibility="Auto">
+                            <ui:RecordFieldsView x:Name="PreviewFields" Margin="0,0,16,0" />
+                        </ScrollViewer>
+                        <ProgressRing x:Name="PreviewProgress" Visibility="Collapsed" Width="32" Height="32"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock x:Name="PreviewError" TextWrapping="Wrap" Visibility="Collapsed" />
+                    </Grid>
+                </Grid>
+                </SplitView.Pane>
+                <Border x:Name="CenterSurface" Background="{ThemeResource LayerFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+                    <Frame x:Name="ContentFrame" Navigating="ContentFrame_Navigating" Navigated="ContentFrame_Navigated" />
+                </Border>
+            </SplitView>
         </NavigationView>
 
         <!-- Уведомление о начале нового учебного года -->

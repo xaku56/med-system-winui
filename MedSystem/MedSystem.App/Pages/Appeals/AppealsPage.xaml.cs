@@ -26,7 +26,7 @@ namespace MedSystem.App.Pages
         public Visibility StudentCardVisibility { get; set; } = Visibility.Collapsed;
     }
 
-    public sealed partial class AppealsPage : Page
+    public sealed partial class AppealsPage : Page, IRecordRefresh
     {
         private const int PageSize = Pagination.DefaultPageSize;
 
@@ -45,6 +45,8 @@ namespace MedSystem.App.Pages
             AppealsList.ItemsSource = Rows;
         }
 
+        void IRecordRefresh.RefreshRecords() => _ = LoadDataAsync();
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
@@ -62,6 +64,7 @@ namespace MedSystem.App.Pages
 
         private Task LoadDataAsync(bool debounce = false)
         {
+            (App.CurrentWindow as MainWindow)?.RefreshPreview();
             if (!_isPageActive || SearchBox == null)
                 return Task.CompletedTask;
 
@@ -177,6 +180,12 @@ namespace MedSystem.App.Pages
 
         private void IcdButton_Click(object sender, RoutedEventArgs e) =>
             Frame.Navigate(typeof(IcdReferencePage));
+
+        private void AppealsList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is AppealRow row)
+                (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Appeal, row.Id);
+        }
 
         private void AppealsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
         {

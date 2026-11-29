@@ -42,6 +42,27 @@ public static class MedicalChecks
             !saved.DispensaryDisplay.Contains("Прежняя запись") || !saved.DispensaryDisplay.Contains("A01"))
             throw new Exception("Данные диспансерного учёта изменились после чтения или правок каталога.");
 
+        // Ещё одна запись оставляет больший ID, даже если наблюдения проверяемого студента удалить.
+        StudentRepository.Insert(new Student
+        {
+            LastName = "Контрольный",
+            FirstName = "Студентнаблюдения",
+            IsOnDispensaryRegister = true,
+            Observations = [new() { Specialty = "Терапевт", IcdCode = "A00", Diagnosis = "Проверка" }],
+        });
+        var controlStudentId = StudentRepository.GetPage(new() { SearchText = "Студентнаблюдения" }).Items.Single().Id;
+        var observationIds = GetObservationIds(saved.Id);
+        var addressEdit = StudentRepository.GetById(saved.Id)!;
+        addressEdit.Address = "Обновлённый адрес";
+        addressEdit.IsOnDispensaryRegister = false;
+        addressEdit.DispensaryDetails = "";
+        addressEdit.Observations.Clear();
+        StudentRepository.Update(addressEdit, updateDispensary: false);
+        if (StudentRepository.GetById(saved.Id) is not
+            { Address: "Обновлённый адрес", IsOnDispensaryRegister: true, DispensaryDetails: "Прежняя запись" }
+            || !GetObservationIds(saved.Id).SequenceEqual(observationIds))
+            throw new Exception("Быстрая правка адреса изменила диспансерную запись или идентификаторы наблюдений.");
+
         saved.Observations[1].IcdCode = "";
         if (Validators.ValidateStudent(saved).Count == 0)
             throw new Exception("Пустой код диагноза прошёл проверку.");
@@ -83,8 +104,22 @@ public static class MedicalChecks
 
         using var conn = Db.Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM students WHERE id = $id";
+        cmd.CommandText = "DELETE FROM students WHERE id IN ($id, $controlId)";
         cmd.Parameters.AddWithValue("$id", saved.Id);
+        cmd.Parameters.AddWithValue("$controlId", controlStudentId);
         cmd.ExecuteNonQuery();
+    }
+
+    private static List<long> GetObservationIds(long studentId)
+    {
+        using var conn = Db.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id FROM student_observations WHERE student_id = $studentId ORDER BY id";
+        cmd.Parameters.AddWithValue("$studentId", studentId);
+        using var reader = cmd.ExecuteReader();
+        var ids = new List<long>();
+        while (reader.Read())
+            ids.Add(reader.GetInt64(0));
+        return ids;
     }
 }

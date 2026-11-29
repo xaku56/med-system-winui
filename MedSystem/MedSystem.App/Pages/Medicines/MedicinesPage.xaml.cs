@@ -27,7 +27,7 @@ namespace MedSystem.App.Pages
         public Brush DateFg { get; set; } = Badges.NormalFg;
     }
 
-    public sealed partial class MedicinesPage : Page
+    public sealed partial class MedicinesPage : Page, IRecordRefresh
     {
         private const int PageSize = Pagination.DefaultPageSize;
 
@@ -46,6 +46,8 @@ namespace MedSystem.App.Pages
             MedicinesList.ItemsSource = Rows;
         }
 
+        void IRecordRefresh.RefreshRecords() => _ = LoadDataAsync();
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
@@ -63,6 +65,7 @@ namespace MedSystem.App.Pages
 
         private Task LoadDataAsync(bool debounce = false)
         {
+            (App.CurrentWindow as MainWindow)?.RefreshPreview();
             if (!_isPageActive || SearchBox == null)
                 return Task.CompletedTask;
 
@@ -206,6 +209,12 @@ namespace MedSystem.App.Pages
                 return;
             }
             Frame.Navigate(typeof(OrderMedicinesPage));
+        }
+
+        private void MedicinesList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is MedicineRow row)
+                (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Medicine, row.Id);
         }
 
         private void MedicinesList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)

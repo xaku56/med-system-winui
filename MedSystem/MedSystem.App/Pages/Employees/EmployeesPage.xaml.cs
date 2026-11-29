@@ -33,7 +33,7 @@ namespace MedSystem.App.Pages
         public Microsoft.UI.Xaml.Media.Brush FluorographyFg { get; set; } = Badges.NormalFg;
     }
 
-    public sealed partial class EmployeesPage : Page
+    public sealed partial class EmployeesPage : Page, IRecordRefresh
     {
         private const int PageSize = Pagination.DefaultPageSize;
 
@@ -52,6 +52,8 @@ namespace MedSystem.App.Pages
             EmployeesList.ItemsSource = Rows;
         }
 
+        void IRecordRefresh.RefreshRecords() => _ = LoadDataAsync();
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
@@ -69,6 +71,7 @@ namespace MedSystem.App.Pages
 
         private Task LoadDataAsync(bool debounce = false)
         {
+            (App.CurrentWindow as MainWindow)?.RefreshPreview();
             if (!_isPageActive || SearchBox == null)
                 return Task.CompletedTask;
 
@@ -209,13 +212,25 @@ namespace MedSystem.App.Pages
         private void AddButton_Click(object sender, RoutedEventArgs e) =>
             Frame.Navigate(typeof(EmployeeFormPage), 0L);
 
+        private void EmployeesList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is EmployeeRow row)
+                (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Employee, row.Id);
+        }
+
         private void EmployeesList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
         {
             if (EmployeesList.SelectedItem is EmployeeRow row)
-                Frame.Navigate(typeof(EmployeeFormPage), row.Id);
+                Frame.Navigate(typeof(EmployeeCardPage), row.Id);
         }
 
         private void OpenMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { Tag: long id })
+                Frame.Navigate(typeof(EmployeeCardPage), id);
+        }
+
+        private void EditMenuItem_Click(object sender, RoutedEventArgs e)
         {
             if (sender is FrameworkElement { Tag: long id })
                 Frame.Navigate(typeof(EmployeeFormPage), id);

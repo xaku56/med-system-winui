@@ -25,7 +25,7 @@ namespace MedSystem.App.Pages
 
     /// <summary>Карточка студента: сведения и история обращений.
     /// Параметр навигации: long id студента.</summary>
-    public sealed partial class StudentCardPage : Page
+    public sealed partial class StudentCardPage : Page, IRecordRefresh
     {
         private long _studentId;
         private readonly LatestLoad _loader = new();
@@ -36,6 +36,8 @@ namespace MedSystem.App.Pages
             InitializeComponent();
             AppealsList.ItemsSource = Rows;
         }
+
+        void IRecordRefresh.RefreshRecords() => _ = LoadDataAsync();
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
@@ -52,6 +54,7 @@ namespace MedSystem.App.Pages
 
         private Task LoadDataAsync()
         {
+            (App.CurrentWindow as MainWindow)?.RefreshPreview();
             var studentId = _studentId;
             return _loader.RunAsync(async token =>
             {
@@ -155,6 +158,12 @@ namespace MedSystem.App.Pages
 
         private void NewAppealButton_Click(object sender, RoutedEventArgs e) =>
             Frame.Navigate(typeof(AppealFormPage), new NewAppealForStudent { StudentId = _studentId });
+
+        private void AppealsList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is StudentAppealRow row)
+                (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Appeal, row.Id);
+        }
 
         private void AppealsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
         {

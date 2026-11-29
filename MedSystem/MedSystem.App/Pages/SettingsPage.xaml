@@ -39,7 +39,7 @@
                               Checked="NeverDeleteTrashCheckBox_Changed"
                               Unchecked="NeverDeleteTrashCheckBox_Changed" />
                 </StackPanel>
-                <Button Content="Сохранить срок хранения" HorizontalAlignment="Left"
+                <Button Content="Применить" HorizontalAlignment="Left"
                         Click="SaveTrashRetentionButton_Click" />
             </StackPanel>
         </Border>

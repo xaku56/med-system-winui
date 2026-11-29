@@ -17,7 +17,7 @@
                    Style="{StaticResource TitleTextBlockStyle}" />
 
         <ScrollViewer Grid.Row="1" Margin="0,16,0,16" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="16">
+            <StackPanel Spacing="16" Padding="0,0,16,0">
 
                 <Grid ColumnSpacing="12" RowSpacing="12">
                     <Grid.ColumnDefinitions>
@@ -39,7 +39,7 @@
                     <TextBox x:Name="CreatedTimeBox" Grid.Row="0" Grid.Column="2"
                              Header="Время" PlaceholderText="чч:мм" MaxLength="5" />
 
-                    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Spacing="4">
+                    <StackPanel x:Name="SenderSection" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Spacing="4">
                         <Grid>
                             <AutoSuggestBox x:Name="SenderBox"
                                             Header="Отправитель"
@@ -136,7 +136,7 @@
                              Header="Сатурация, %" PlaceholderText="98" MaxLength="3" />
                 </Grid>
 
-                <Grid>
+                <Grid x:Name="DiagnosisSection">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -149,7 +149,7 @@
                                   Margin="0,22,12,0" HorizontalAlignment="Right"
                                   VerticalAlignment="Center" IsHitTestVisible="False"
                                   IsActive="False" Visibility="Collapsed" />
-                    <Button Grid.Column="1" Content="Выбрать из МКБ" Margin="8,0,0,0"
+                    <Button x:Name="DiagnosisPickerButton" Grid.Column="1" Content="Выбрать из МКБ" Margin="8,0,0,0"
                             VerticalAlignment="Bottom" Click="ChooseDiagnosis_Click" />
                 </Grid>
 
@@ -162,9 +162,9 @@
             </StackPanel>
         </ScrollViewer>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+        <StackPanel x:Name="EditorFooter" Grid.Row="2" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
             <Button Content="Отмена" MinWidth="110" Click="CancelButton_Click" />
-            <Button Content="Сохранить" Style="{StaticResource AccentButtonStyle}"
+            <Button x:Name="SaveButton" Content="Сохранить" Style="{StaticResource AccentButtonStyle}"
                     MinWidth="130" Click="SaveButton_Click" />
         </StackPanel>
     </Grid>

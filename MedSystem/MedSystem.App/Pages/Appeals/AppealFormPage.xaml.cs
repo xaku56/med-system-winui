@@ -28,14 +28,17 @@ namespace MedSystem.App.Pages
         private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
         private long _appealId;
+        private InlineEditRequest? _inlineEdit;
         /// <summary>Студент, к карточке которого относится обращение.</summary>
         private long? _studentId;
+        private PersonOption? _chosenSender;
         private CancellationTokenSource? _personSearchCancellation;
         private CancellationTokenSource? _diagnosisSearchCancellation;
 
         public AppealFormPage()
         {
             InitializeComponent();
+            Unloaded += (_, _) => CancelSearches();
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -69,11 +72,78 @@ namespace MedSystem.App.Pages
             LoadTemplates();
         }
 
+        internal void ShowInlineEdit(InlineEditRequest request)
+        {
+            _inlineEdit = request;
+            _appealId = request.Id;
+            if (AppealRepository.GetById(request.Id) is not { } appeal)
+            {
+                SaveButton.IsEnabled = false;
+                InlineFieldEditor.Configure(request, this, EditorFooter);
+                request.ShowError("Обращение больше недоступно.");
+                return;
+            }
+
+            FillForm(appeal);
+            UpdateStudentLinkText();
+            ConfigureInlineField(request, appeal);
+        }
+
         protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            CancelSearches();
+            base.OnNavigatedFrom(e);
+        }
+
+        private void CancelSearches()
         {
             _personSearchCancellation?.Cancel();
             _diagnosisSearchCancellation?.Cancel();
-            base.OnNavigatedFrom(e);
+        }
+
+        private void ConfigureInlineField(InlineEditRequest request, Appeal original)
+        {
+            var field = request.Field;
+            if (field == RecordFieldKey.Vitals)
+            {
+                WeightBox.MaxLength = TemperatureBox.MaxLength = 0;
+                WeightBox.Text = original.WeightKg?.ToString(Russian) ?? "";
+                TemperatureBox.Text = original.Temperature?.ToString(Russian) ?? "";
+                BloodPressureSystolicBox.Header = "Верхнее давление, мм рт. ст.";
+                BloodPressureDiastolicBox.Header = "Нижнее давление, мм рт. ст.";
+            }
+            else if (field == RecordFieldKey.Diagnosis)
+            {
+                DiagnosisPickerButton.Visibility = Visibility.Collapsed;
+                DiagnosisSection.Unloaded += (_, _) => CancelSearches();
+                DiagnosisBox.Loaded += (_, _) => DiagnosisBox.Focus(FocusState.Programmatic);
+            }
+            else if (field == RecordFieldKey.Sender)
+            {
+                request.WatchRelatedValue(() => (_studentId,
+                    _chosenSender?.BirthDate.Trim() ?? original.BirthDate,
+                    _chosenSender?.GroupName.Trim() ?? original.GroupName));
+                SenderSection.Unloaded += (_, _) => CancelSearches();
+                SenderBox.Loaded += (_, _) => SenderBox.Focus(FocusState.Programmatic);
+            }
+
+            FrameworkElement[] fields = field switch
+            {
+                RecordFieldKey.Number => [NumberBox],
+                RecordFieldKey.AppealDateTime => [CreatedAtBox, CreatedTimeBox],
+                RecordFieldKey.Sender => [SenderSection],
+                RecordFieldKey.BirthDate => [BirthDateBox],
+                RecordFieldKey.ParentPhone => [ParentPhoneBox],
+                RecordFieldKey.AppealGroup => [GroupNameBox],
+                RecordFieldKey.Complaints => [ComplaintsBox],
+                RecordFieldKey.Vitals => [HeightBox, WeightBox, TemperatureBox, BloodPressureSystolicBox,
+                    BloodPressureDiastolicBox, PulseBox, SaturationBox],
+                RecordFieldKey.Diagnosis => [DiagnosisSection],
+                RecordFieldKey.Recommendations => [ActionsBox],
+                RecordFieldKey.Ambulance => [AmbulanceCheckBox],
+                _ => throw new ArgumentOutOfRangeException(nameof(field)),
+            };
+            InlineFieldEditor.Configure(request, this, EditorFooter, fields);
         }
 
         private void FillForm(Appeal a)
@@ -177,6 +247,7 @@ namespace MedSystem.App.Pages
 
             // ФИО изменили вручную — прежняя привязка к студенту больше не достоверна.
             _studentId = null;
+            _chosenSender = null;
             UpdateStudentLinkText();
 
             _personSearchCancellation?.Cancel();
@@ -228,6 +299,7 @@ namespace MedSystem.App.Pages
                 BirthDateBox.Text = person.BirthDate;
                 GroupNameBox.Text = person.GroupName;
                 _studentId = person.StudentId > 0 ? person.StudentId : null;
+                _chosenSender = person;
                 UpdateStudentLinkText();
             }
         }
@@ -383,6 +455,12 @@ namespace MedSystem.App.Pages
 
         private async void SaveButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_inlineEdit is { } inlineEdit)
+            {
+                SaveInlineField(inlineEdit);
+                return;
+            }
+
             if (double.IsNaN(NumberBox.Value) || NumberBox.Value != Math.Truncate(NumberBox.Value))
             {
                 await Dialogs.ErrorsAsync(this, new[] { "Номер обращения должен быть целым числом." });
@@ -417,8 +495,107 @@ namespace MedSystem.App.Pages
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
-            if (Frame.CanGoBack)
+            if (_inlineEdit is { } inlineEdit)
+                inlineEdit.Complete(false);
+            else if (Frame.CanGoBack)
                 Frame.GoBack();
+        }
+
+        private void SaveInlineField(InlineEditRequest request)
+        {
+            try
+            {
+                var appeal = AppealRepository.GetById(request.Id);
+                if (appeal == null)
+                    throw new InvalidOperationException("Обращение больше недоступно для редактирования.");
+
+                var errors = new List<string>();
+                ApplyInlineField(appeal, request.Field, errors);
+                var isNotes = request.Field is RecordFieldKey.Complaints or RecordFieldKey.Recommendations;
+                errors.AddRange(isNotes
+                    ? Validators.ValidateAppealNotes(appeal.Complaints, appeal.ActionsRecommendations)
+                    : Validators.ValidateAppeal(appeal));
+                if (errors.Count > 0)
+                {
+                    request.ShowErrors(errors.Distinct());
+                    return;
+                }
+
+                if (isNotes)
+                {
+                    if (!AppealRepository.UpdateNotes(appeal.Id, appeal.Complaints, appeal.ActionsRecommendations))
+                        throw new InvalidOperationException("Обращение больше недоступно для редактирования.");
+                }
+                else
+                {
+                    AppealRepository.Update(appeal);
+                }
+            }
+            catch (Exception ex)
+            {
+                request.ShowError($"Ошибка базы данных: {ex.Message}");
+                return;
+            }
+
+            request.Complete(true);
+        }
+
+        private void ApplyInlineField(Appeal appeal, RecordFieldKey field, List<string> errors)
+        {
+            switch (field)
+            {
+                case RecordFieldKey.Number:
+                    if (double.IsNaN(NumberBox.Value) || NumberBox.Value != Math.Truncate(NumberBox.Value))
+                        errors.Add("Номер обращения должен быть целым числом.");
+                    else
+                        appeal.Number = (long)NumberBox.Value;
+                    break;
+                case RecordFieldKey.AppealDateTime:
+                    appeal.CreatedAt = CreatedAtBox.Text.Trim();
+                    appeal.CreatedTime = CreatedTimeBox.Text.Trim();
+                    break;
+                case RecordFieldKey.Sender:
+                    appeal.Sender = StripPersonSuffix(SenderBox.Text.Trim());
+                    appeal.StudentId = _studentId;
+                    if (_chosenSender is { } person)
+                    {
+                        appeal.BirthDate = person.BirthDate.Trim();
+                        appeal.GroupName = person.GroupName.Trim();
+                    }
+                    break;
+                case RecordFieldKey.BirthDate:
+                    appeal.BirthDate = BirthDateBox.Text.Trim();
+                    break;
+                case RecordFieldKey.ParentPhone:
+                    appeal.ParentPhone = ParentPhoneBox.Text.Trim();
+                    break;
+                case RecordFieldKey.AppealGroup:
+                    appeal.GroupName = GroupNameBox.Text.Trim();
+                    break;
+                case RecordFieldKey.Complaints:
+                    appeal.Complaints = ComplaintsBox.Text.Trim();
+                    break;
+                case RecordFieldKey.Vitals:
+                    appeal.HeightCm = ReadInteger(HeightBox, "Рост, см", errors);
+                    appeal.WeightKg = ReadNumber(WeightBox, "Вес, кг", errors);
+                    appeal.Temperature = ReadNumber(TemperatureBox, "Температура, °C", errors);
+                    appeal.BloodPressureSystolic = ReadInteger(BloodPressureSystolicBox, "Давление: верхнее", errors);
+                    appeal.BloodPressureDiastolic = ReadInteger(BloodPressureDiastolicBox, "Давление: нижнее", errors);
+                    appeal.Pulse = ReadInteger(PulseBox, "Пульс, уд/мин", errors);
+                    appeal.Saturation = ReadInteger(SaturationBox, "Сатурация, %", errors);
+                    break;
+                case RecordFieldKey.Diagnosis:
+                    appeal.Diagnosis = DiagnosisBox.Text.Trim();
+                    break;
+                case RecordFieldKey.Recommendations:
+                    appeal.ActionsRecommendations = ActionsBox.Text.Trim();
+                    break;
+                case RecordFieldKey.Ambulance:
+                    appeal.AmbulanceCalled = AmbulanceCheckBox.IsChecked == true;
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(field));
+            }
         }
     }
 }
