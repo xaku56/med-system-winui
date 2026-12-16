@@ -7,7 +7,7 @@
 ## Стек технологий
 
 - **Язык и платформа**: C#, .NET 11 (`net11.0` для Core/Data/Checks, `net11.0-windows10.0.19041.0` для App, `TargetPlatformMinVersion` 10.0.17763.0 / Windows 10 1809+, `Nullable=enable`).
-- **UI**: WinUI 3 — `Microsoft.WindowsAppSDK` `2.2.0`, `Microsoft.Windows.SDK.BuildTools` `10.0.28000.2270`, Fluent Design (Mica, `NavigationView`, панель предпросмотра с инлайн-редактированием).
+- **UI**: WinUI 3 — `Microsoft.WindowsAppSDK` `2.2.0`, `Microsoft.Windows.SDK.BuildTools` `10.0.28000.2270`, `<DefaultLanguage>ru-RU</DefaultLanguage>`, Fluent Design (Mica, `NavigationView`, панель предпросмотра с инлайн-редактированием и быстрыми действиями).
 - **Хранение данных**: локальная БД SQLite — `Microsoft.Data.Sqlite` `11.0.0`, схема версии `3` (`PRAGMA user_version = 3`).
 - **Упаковка и дистрибуция**: self-contained MSIX (`AppxBundle=Always`, платформы `x86|x64`, профили публикации `win-x86`, `win-x64`, `win-arm64`).
 - **Тестирование**: консольный проект `MedSystem.Checks` (без сторонних тестовых фреймворков, 146 регрессионных проверок на временной SQLite-БД).
@@ -60,10 +60,10 @@ MedSystem/
 │   └── Repositories/               Репозитории: Student, Employee, Group, Medicine, Appeal, Icd, Dashboard, Trash, Specialty, ComplaintTemplate, StudentImport
 ├── MedSystem.App/                  WinUI 3 приложение и MSIX-манифест
 │   ├── App.xaml(.cs)               Точка входа: задаёт Db.DbPath в LocalFolder, автобэкап, инициализация БД, запуск MainWindow
-│   ├── MainWindow.xaml(.cs)        Навигация (NavigationView), панель предпросмотра, инлайн-редактирование, автоперевод групп и очистка корзины
+│   ├── MainWindow.xaml(.cs)        Навигация (NavigationView), панель предпросмотра (автоскрытие, инлайн-редактирование, быстрые действия), горячие клавиши (Ctrl+K/F/N), автоперевод групп и очистка корзины
 │   ├── ThemeHelper.cs / Badges.cs  Управление темой (LocalSettings) и бейджи статусов
 │   ├── Pages/                      Страницы: Home, Settings, Trash и папки Students/, Employees/, Medicines/, Appeals/
-│   ├── UI/                         Общие компоненты: LatestLoad, RecordAction, RecordDetails, RecordFieldsView, DiagnosisPicker, Dialogs, InlineFieldEditor
+│   ├── UI/                         Общие компоненты: LatestLoad, RecordAction, RecordDetails, RecordFieldsView, DiagnosisPicker, Dialogs, InlineFieldEditor, PreviewToggleButton, QuickSearchDialog, IPageShortcuts, IRecordRefresh
 │   ├── Package.appxmanifest        Манифест MSIX (Identity Name, Publisher, версия 1.3.1.0, runFullTrust)
 │   └── Properties/PublishProfiles/ Профили публикации win-x86, win-x64, win-arm64
 └── MedSystem.Checks/               Консольные регрессионные проверки (Program.cs, AppealFeatureChecks, MedicalChecks, QuickEditChecks, RecordDetailsChecks, StudentImportChecks, UpgradeVerification)
