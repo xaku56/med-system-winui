@@ -20,6 +20,7 @@ namespace MedSystem.App.Pages
     {
         public long GroupId { get; init; }
         public bool ShowArchived { get; init; }
+        public int? StatusFilter { get; init; }
     }
 
     public class StudentRow
@@ -39,7 +40,7 @@ namespace MedSystem.App.Pages
         public Microsoft.UI.Xaml.Media.Brush FluorographyFg { get; set; } = Badges.NormalFg;
     }
 
-    public sealed partial class StudentsPage : Page, IRecordRefresh
+    public sealed partial class StudentsPage : Page, IRecordRefresh, IPageShortcuts
     {
         private const int PageSize = Pagination.DefaultPageSize;
 
@@ -63,6 +64,14 @@ namespace MedSystem.App.Pages
 
         void IRecordRefresh.RefreshRecords() => _ = LoadDataAsync();
 
+        void IPageShortcuts.FocusSearch()
+        {
+            SearchBox.Focus(FocusState.Programmatic);
+            SearchBox.SelectAll();
+        }
+
+        void IPageShortcuts.CreateNew() => Frame.Navigate(typeof(StudentFormPage), 0L);
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
@@ -72,6 +81,8 @@ namespace MedSystem.App.Pages
             if (e.Parameter is StudentsPageParameters parameters)
             {
                 LifecycleBox.SelectedIndex = parameters.ShowArchived ? 1 : 0;
+                if (parameters.StatusFilter is { } filter)
+                    FilterBox.SelectedIndex = filter;
                 requestedGroupId = parameters.GroupId;
             }
             LoadGroupFilter(requestedGroupId);
@@ -349,6 +360,21 @@ namespace MedSystem.App.Pages
         {
             if (e.ClickedItem is StudentRow row)
                 (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Student, row.Id);
+        }
+
+        private void StudentsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (StudentsList.SelectedItem is StudentRow row)
+                (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Student, row.Id);
+        }
+
+        private void StudentsList_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter && StudentsList.SelectedItem is StudentRow row)
+            {
+                e.Handled = true;
+                Frame.Navigate(typeof(StudentCardPage), row.Id);
+            }
         }
 
         private void StudentsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)

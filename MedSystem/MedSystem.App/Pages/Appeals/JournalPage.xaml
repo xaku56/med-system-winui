@@ -4,58 +4,116 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="using:MedSystem.App.UI"
     xmlns:local="using:MedSystem.App.Pages">
-    <Grid Padding="32,24" RowSpacing="12">
+    <Grid Padding="32,24" RowSpacing="14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid>
-            <TextBlock Text="Журнал" Style="{StaticResource TitleTextBlockStyle}" />
-            <ui:PreviewToggleButton HorizontalAlignment="Right" />
+
+        <Grid Grid.Row="0">
+            <TextBlock Text="Журнал" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock x:Name="CountText" Text="" VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <ui:PreviewToggleButton />
+            </StackPanel>
         </Grid>
-        <CalendarDatePicker x:Name="DayPicker" Grid.Row="1" Header="Дата обращений"
-                            DateChanged="DayPicker_DateChanged" />
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button x:Name="PrevDayButton" Click="PrevDayButton_Click" Width="32" Height="32" Padding="0"
+                    ToolTipService.ToolTip="Предыдущий день" AutomationProperties.Name="Предыдущий день">
+                <FontIcon Glyph="&#xE76B;" FontSize="12" />
+            </Button>
+            <CalendarDatePicker x:Name="DayPicker"
+                                Language="ru-RU"
+                                FirstDayOfWeek="Monday"
+                                DateFormat="{}{day.integer(2)}.{month.integer(2)}.{year.full}"
+                                PlaceholderText="Выберите дату"
+                                MinWidth="150"
+                                DateChanged="DayPicker_DateChanged">
+                <CalendarDatePicker.CalendarViewStyle>
+                    <Style TargetType="CalendarView">
+                        <Setter Property="Language" Value="ru-RU" />
+                    </Style>
+                </CalendarDatePicker.CalendarViewStyle>
+            </CalendarDatePicker>
+            <Button x:Name="NextDayButton" Click="NextDayButton_Click" Width="32" Height="32" Padding="0"
+                    ToolTipService.ToolTip="Следующий день" AutomationProperties.Name="Следующий день">
+                <FontIcon Glyph="&#xE76C;" FontSize="12" />
+            </Button>
+            <Button x:Name="TodayButton" Content="Сегодня" Height="32" Margin="6,0,0,0"
+                    Click="TodayButton_Click" />
+        </StackPanel>
+
         <InfoBar x:Name="ErrorBar" Grid.Row="2" Severity="Error" Title="Не удалось загрузить журнал" />
+
         <Grid Grid.Row="3">
             <ListView x:Name="JournalList" SelectionMode="None" IsItemClickEnabled="True"
                       ItemClick="JournalList_ItemClick">
-                <ListView.Resources>
-                    <CornerRadius x:Key="ListViewItemCornerRadius">8</CornerRadius>
-                </ListView.Resources>
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem">
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="MinHeight" Value="0" />
                         <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="0,3" />
+                        <Setter Property="Margin" Value="0,0,14,8" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListViewItem">
+                                    <Border x:Name="CardRoot"
+                                            CornerRadius="8"
+                                            BorderThickness="1"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Target="CardRoot.Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                                <VisualState x:Name="Pressed">
+                                                    <VisualState.Setters>
+                                                        <Setter Target="CardRoot.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <ContentPresenter Content="{TemplateBinding Content}"
+                                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                          ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
                     </Style>
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="local:JournalRow">
-                        <Border Padding="18,14" CornerRadius="{ThemeResource ListViewItemCornerRadius}" BorderThickness="1"
-                                DoubleTapped="JournalRow_DoubleTapped"
-                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-                            <StackPanel Spacing="6">
-                                <TextBlock Text="{x:Bind Heading}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                                <HyperlinkButton Content="{x:Bind Appeal.Sender}" Tag="{x:Bind StudentId}"
-                                                 Padding="0" HorizontalAlignment="Left"
-                                                 Visibility="{x:Bind LinkVisibility}" Click="Student_Click"
-                                                 ToolTipService.ToolTip="Открыть карточку студента" />
-                                <TextBlock Text="{x:Bind Appeal.Sender}" FontWeight="SemiBold" TextWrapping="Wrap"
-                                           Visibility="{x:Bind NameVisibility}" />
-                                <TextBlock Text="{x:Bind Complaints}" TextWrapping="Wrap" />
-                                <TextBlock Text="{x:Bind Diagnosis}" TextWrapping="Wrap" />
-                                <TextBlock Text="{x:Bind Vitals}" TextWrapping="Wrap" />
-                                <TextBlock Text="{x:Bind Actions}" TextWrapping="Wrap" />
-                                <TextBlock Text="{x:Bind Ambulance}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Padding="18,14" Spacing="6" Background="Transparent"
+                                    DoubleTapped="JournalRow_DoubleTapped">
+                            <TextBlock Text="{x:Bind Heading}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                            <HyperlinkButton Content="{x:Bind Appeal.Sender}" Tag="{x:Bind StudentId}"
+                                             Padding="0" HorizontalAlignment="Left"
+                                             Visibility="{x:Bind LinkVisibility}" Click="Student_Click"
+                                             ToolTipService.ToolTip="Открыть карточку студента" />
+                            <TextBlock Text="{x:Bind Appeal.Sender}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Visibility="{x:Bind NameVisibility}" />
+                            <TextBlock Text="{x:Bind Complaints}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Diagnosis}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Vitals}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Actions}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Ambulance}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </StackPanel>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
             <TextBlock x:Name="EmptyText" Text="За выбранный день обращений нет."
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
             <ProgressRing x:Name="LoadingRing" Width="40" Height="40" IsActive="False"
                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />

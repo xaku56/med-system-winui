@@ -59,9 +59,28 @@ public sealed partial class JournalPage : Page, IRecordRefresh
 
     private void DayPicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
     {
+        UpdateTodayButtonState();
         if (_isActive)
             LoadDay();
     }
+
+    private void PrevDayButton_Click(object sender, RoutedEventArgs e)
+    {
+        var current = DayPicker.Date ?? DateTimeOffset.Now;
+        DayPicker.Date = current.AddDays(-1);
+    }
+
+    private void NextDayButton_Click(object sender, RoutedEventArgs e)
+    {
+        var current = DayPicker.Date ?? DateTimeOffset.Now;
+        DayPicker.Date = current.AddDays(1);
+    }
+
+    private void TodayButton_Click(object sender, RoutedEventArgs e) =>
+        DayPicker.Date = DateTimeOffset.Now;
+
+    private void UpdateTodayButtonState() =>
+        TodayButton.IsEnabled = DayPicker.Date?.Date != DateTime.Today;
 
     private void LoadDay()
     {
@@ -70,6 +89,8 @@ public sealed partial class JournalPage : Page, IRecordRefresh
         ErrorBar.IsOpen = false;
         JournalList.ItemsSource = null;
         EmptyText.Visibility = Visibility.Collapsed;
+        CountText.Text = "";
+        UpdateTodayButtonState();
         if (DayPicker.Date is not { } selected)
         {
             EmptyText.Text = "Выберите дату.";
@@ -83,6 +104,7 @@ public sealed partial class JournalPage : Page, IRecordRefresh
             var appeals = await Task.Run(() => AppealRepository.GetByDay(day), token);
             token.ThrowIfCancellationRequested();
             JournalList.ItemsSource = appeals.Select(appeal => new JournalRow(appeal)).ToList();
+            CountText.Text = $"Записей: {appeals.Count}";
             EmptyText.Text = "За выбранный день обращений нет.";
             EmptyText.Visibility = appeals.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }, loading =>

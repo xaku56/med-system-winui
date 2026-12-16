@@ -90,10 +90,11 @@
         </Border>
 
         <Grid Grid.Row="3">
-            <Button x:Name="PreviousButton" Content="← Назад" Click="PreviousButton_Click" />
-            <TextBlock x:Name="PageText" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            <Button x:Name="NextButton" Content="Вперёд →" HorizontalAlignment="Right"
-                    Click="NextButton_Click" />
+            <TextBlock x:Name="PageText" VerticalAlignment="Center" Opacity="0.7" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button x:Name="PreviousButton" Content="Назад" Click="PreviousButton_Click" />
+                <Button x:Name="NextButton" Content="Далее" Click="NextButton_Click" />
+            </StackPanel>
         </Grid>
     </Grid>
 </Page>

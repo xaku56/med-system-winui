@@ -6,146 +6,266 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="32,24,32,24">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Padding="32,24,32,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
-            <StackPanel Spacing="4">
-                <TextBlock Text="Главная" Style="{StaticResource TitleTextBlockStyle}" />
-                <TextBlock Text="Обзор системы" Style="{StaticResource BodyTextBlockStyle}" Opacity="0.6" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right"
-                        VerticalAlignment="Center">
-                <TextBlock x:Name="BackupStatusText" Opacity="0.6" VerticalAlignment="Center" />
-                <ProgressRing x:Name="DashboardProgress" Width="20" Height="20"
-                              IsActive="False" Visibility="Collapsed" />
-            </StackPanel>
+            <Grid Grid.Row="0">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Главная" Style="{StaticResource TitleTextBlockStyle}" />
+                    <TextBlock Text="Обзор системы" Style="{StaticResource BodyTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                    <TextBlock x:Name="BackupStatusText" Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <ProgressRing x:Name="DashboardProgress" Width="20" Height="20"
+                                  IsActive="False" Visibility="Collapsed" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar x:Name="ErrorBar" Grid.Row="1" Margin="0,16,0,0"
+                     IsOpen="False" Severity="Error" Title="Не удалось обновить главную страницу" />
+
+            <!-- Показатели: единая 4-колоночная сетка -->
+            <Grid Grid.Row="2" Margin="0,20,0,0" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" CornerRadius="8" BorderThickness="1" Padding="20,16"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Click="OpenEmployees_Click">
+                    <StackPanel Spacing="8">
+                        <Grid>
+                            <TextBlock Text="Сотрудники" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE77B;" FontSize="16" HorizontalAlignment="Right"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                        <TextBlock x:Name="EmployeesCount" Text="—" Style="{StaticResource TitleTextBlockStyle}" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="1" CornerRadius="8" BorderThickness="1" Padding="20,16"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Click="OpenStudents_Click">
+                    <StackPanel Spacing="8">
+                        <Grid>
+                            <TextBlock Text="Студенты" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE716;" FontSize="16" HorizontalAlignment="Right"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                        <TextBlock x:Name="StudentsCount" Text="—" Style="{StaticResource TitleTextBlockStyle}" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="2" CornerRadius="8" BorderThickness="1" Padding="20,16"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Click="OpenMedicines_Click">
+                    <StackPanel Spacing="8">
+                        <Grid>
+                            <TextBlock Text="Лекарства" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE95E;" FontSize="16" HorizontalAlignment="Right"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                        <TextBlock x:Name="MedicinesCount" Text="—" Style="{StaticResource TitleTextBlockStyle}" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="3" CornerRadius="8" BorderThickness="1" Padding="20,16"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Click="OpenAppeals_Click">
+                    <StackPanel Spacing="8">
+                        <Grid>
+                            <TextBlock Text="Обращения" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE7C3;" FontSize="16" HorizontalAlignment="Right"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
+                        <TextBlock x:Name="AppealsCount" Text="—" Style="{StaticResource TitleTextBlockStyle}" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- Требует внимания: выровнено по той же 4-колоночной сетке -->
+            <TextBlock Grid.Row="3" Text="Требует внимания" Margin="0,28,0,12"
+                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+            <Grid Grid.Row="4" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" CornerRadius="8" BorderThickness="1" Padding="20,16"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Click="OpenEmployeeAttention_Click">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Документы сотрудников" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Border x:Name="EmployeeAttentionBadge" Grid.Column="1" CornerRadius="4"
+                                    Padding="7,2" VerticalAlignment="Top" Visibility="Collapsed">
+                                <TextBlock x:Name="EmployeeAttentionBadgeText" FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                        </Grid>
+                        <TextBlock x:Name="EmployeeAttentionText" Text="Обновление…"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="1" CornerRadius="8" BorderThickness="1" Padding="20,16"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Click="OpenStudentAttention_Click">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Документы студентов" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Border x:Name="StudentAttentionBadge" Grid.Column="1" CornerRadius="4"
+                                    Padding="7,2" VerticalAlignment="Top" Visibility="Collapsed">
+                                <TextBlock x:Name="StudentAttentionBadgeText" FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                        </Grid>
+                        <TextBlock x:Name="StudentAttentionText" Text="Обновление…"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="2" CornerRadius="8" BorderThickness="1" Padding="20,16"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Click="OpenMedicineAttention_Click">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Запасы лекарств" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Border x:Name="MedicineAttentionBadge" Grid.Column="1" CornerRadius="4"
+                                    Padding="7,2" VerticalAlignment="Top" Visibility="Collapsed">
+                                <TextBlock x:Name="MedicineAttentionBadgeText" FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                        </Grid>
+                        <TextBlock x:Name="MedicineAttentionText" Text="Обновление…"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="3" CornerRadius="8" BorderThickness="1" Padding="20,16"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Click="OpenTrash_Click">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Корзина" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Border x:Name="TrashAttentionBadge" Grid.Column="1" CornerRadius="4"
+                                    Padding="7,2" VerticalAlignment="Top" Visibility="Collapsed"
+                                    Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                                <TextBlock x:Name="TrashAttentionBadgeText" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Border>
+                        </Grid>
+                        <TextBlock x:Name="TrashAttentionText" Text="Обновление…"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- Быстрые действия -->
+            <TextBlock Grid.Row="5" Text="Быстрые действия" Margin="0,28,0,12"
+                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+            <Grid Grid.Row="6" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" HorizontalAlignment="Stretch" Height="44" CornerRadius="8"
+                        Click="AddEmployee_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock Text="Сотрудник" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="1" HorizontalAlignment="Stretch" Height="44" CornerRadius="8"
+                        Click="AddStudent_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock Text="Студент" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="2" HorizontalAlignment="Stretch" Height="44" CornerRadius="8"
+                        Click="AddMedicine_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock Text="Лекарство" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="3" HorizontalAlignment="Stretch" Height="44" CornerRadius="8"
+                        Click="AddAppeal_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock Text="Обращение" />
+                    </StackPanel>
+                </Button>
+            </Grid>
         </Grid>
-
-        <InfoBar x:Name="ErrorBar" Grid.Row="1" Margin="0,16,0,0"
-                 IsOpen="False" Severity="Error" Title="Не удалось обновить главную страницу" />
-
-        <!-- Показатели: карточки на всю ширину -->
-        <Grid Grid.Row="2" Margin="0,20,0,0" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <Button Grid.Column="0" CornerRadius="8" BorderThickness="1" Padding="20"
-                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    Click="OpenEmployees_Click">
-                <StackPanel Spacing="4">
-                    <TextBlock x:Name="EmployeesCount" Text="—" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="Сотрудники" Opacity="0.6" />
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="1" CornerRadius="8" BorderThickness="1" Padding="20"
-                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    Click="OpenStudents_Click">
-                <StackPanel Spacing="4">
-                    <TextBlock x:Name="StudentsCount" Text="—" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="Студенты" Opacity="0.6" />
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="2" CornerRadius="8" BorderThickness="1" Padding="20"
-                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    Click="OpenMedicines_Click">
-                <StackPanel Spacing="4">
-                    <TextBlock x:Name="MedicinesCount" Text="—" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="Лекарства" Opacity="0.6" />
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="3" CornerRadius="8" BorderThickness="1" Padding="20"
-                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    Click="OpenAppeals_Click">
-                <StackPanel Spacing="4">
-                    <TextBlock x:Name="AppealsCount" Text="—" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="Обращения" Opacity="0.6" />
-                </StackPanel>
-            </Button>
-        </Grid>
-
-        <TextBlock Grid.Row="3" Text="Требует внимания" Margin="0,28,0,12"
-                   Style="{StaticResource BodyStrongTextBlockStyle}" />
-
-        <Grid Grid.Row="4" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.1*" />
-                <ColumnDefinition Width="1.1*" />
-                <ColumnDefinition Width="1.4*" />
-                <ColumnDefinition Width="0.8*" />
-            </Grid.ColumnDefinitions>
-
-            <Button Grid.Column="0" Padding="16" HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch" Click="OpenEmployees_Click">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Документы сотрудников" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="EmployeeAttentionText" Text="Обновление…" Opacity="0.7" TextWrapping="Wrap" />
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="1" Padding="16" HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch" Click="OpenStudents_Click">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Документы студентов" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="StudentAttentionText" Text="Обновление…" Opacity="0.7" TextWrapping="Wrap" />
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="2" Padding="16" HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch" Click="OpenMedicines_Click">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Запасы лекарств" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="MedicineAttentionText" Text="Обновление…" Opacity="0.7" TextWrapping="Wrap" />
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="3" Padding="16" HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch" Click="OpenTrash_Click">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Корзина" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="TrashAttentionText" Text="Обновление…" Opacity="0.7" TextWrapping="Wrap" />
-                </StackPanel>
-            </Button>
-        </Grid>
-
-        <!-- Быстрые действия -->
-        <TextBlock Grid.Row="5" Text="Быстрые действия" Margin="0,28,0,12"
-                   Style="{StaticResource BodyStrongTextBlockStyle}" />
-
-        <Grid Grid.Row="6" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <Button Grid.Column="0" HorizontalAlignment="Stretch" Height="48"
-                    Content="+ Сотрудник" Click="AddEmployee_Click" />
-            <Button Grid.Column="1" HorizontalAlignment="Stretch" Height="48"
-                    Content="+ Студент" Click="AddStudent_Click" />
-            <Button Grid.Column="2" HorizontalAlignment="Stretch" Height="48"
-                    Content="+ Лекарство" Click="AddMedicine_Click" />
-            <Button Grid.Column="3" HorizontalAlignment="Stretch" Height="48"
-                    Content="+ Обращение" Click="AddAppeal_Click" />
-        </Grid>
-    </Grid>
+    </ScrollViewer>
 </Page>

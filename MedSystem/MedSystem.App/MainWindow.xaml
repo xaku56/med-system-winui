@@ -9,6 +9,11 @@
     mc:Ignorable="d">
 
     <Grid x:Name="RootLayout" KeyDown="RootLayout_KeyDown">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Modifiers="Control" Key="F" Invoked="SearchShortcut_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="N" Invoked="NewRecordShortcut_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="K" Invoked="QuickSearchShortcut_Invoked" />
+        </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -33,6 +38,30 @@
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="True"
             ItemInvoked="Nav_ItemInvoked">
+
+            <!-- Убираем фон и рамку контентной области NavigationView, чтобы правая панель
+                 предпросмотра лежала напрямую на Mica (как левое меню), а поверхность
+                 CenterSurface не получала двойной слой LayerFillColorDefaultBrush. -->
+            <NavigationView.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Default">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                    <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
+                    <Thickness x:Key="NavigationViewMinimalContentGridBorderThickness">0</Thickness>
+                </ResourceDictionary>
+            </NavigationView.Resources>
 
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Главная" Tag="home" IsSelected="True">
@@ -76,8 +105,9 @@
                        PaneBackground="{ThemeResource NavigationViewExpandedPaneBackground}"
                        IsPaneOpen="False" OpenPaneLength="340" SizeChanged="DetailsSplit_SizeChanged">
                 <SplitView.Pane>
-                <Grid Padding="16,24,16,16" RowSpacing="8">
+                <Grid Padding="12,24,16,16" RowSpacing="10">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
@@ -86,13 +116,25 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="PreviewTitle" TextWrapping="Wrap"
+                        <TextBlock x:Name="PreviewTitle" Margin="8,4,0,4" TextWrapping="Wrap"
                                    Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
                         <Button x:Name="PreviewTitleEdit" Visibility="Collapsed" Click="PreviewTitleEdit_Click"
-                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" VerticalAlignment="Center"
-                                Background="Transparent" BorderThickness="0" Padding="8,4">
-                            <TextBlock x:Name="PreviewTitleEditText" TextWrapping="Wrap"
-                                       Style="{StaticResource SubtitleTextBlockStyle}" />
+                                PointerEntered="PreviewTitleEdit_PointerEntered"
+                                PointerExited="PreviewTitleEdit_PointerExited"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"
+                                Background="Transparent" BorderThickness="0" Padding="8,4"
+                                ToolTipService.ToolTip="Нажмите, чтобы изменить">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="PreviewTitleEditText" TextWrapping="Wrap"
+                                           Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <FontIcon x:Name="PreviewTitleEditIcon" Grid.Column="1" Glyph="&#xE70F;" FontSize="12"
+                                          VerticalAlignment="Center"
+                                          Foreground="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.3" />
+                            </Grid>
                         </Button>
                         <ContentControl x:Name="PreviewTitleEditor" Visibility="Collapsed"
                                         HorizontalContentAlignment="Stretch" />
@@ -101,13 +143,16 @@
                             <FontIcon Glyph="&#xE711;" FontSize="12" />
                         </Button>
                     </Grid>
-                    <Grid Grid.Row="1">
+                    <StackPanel x:Name="PreviewActions" Grid.Row="1" Orientation="Horizontal" Spacing="6"
+                                Margin="8,0,0,2" Visibility="Collapsed" />
+                    <Grid Grid.Row="2">
                         <ScrollViewer x:Name="PreviewScroll" VerticalScrollBarVisibility="Auto">
-                            <ui:RecordFieldsView x:Name="PreviewFields" Margin="0,0,16,0" />
+                            <ui:RecordFieldsView x:Name="PreviewFields" Margin="0,0,12,0" />
                         </ScrollViewer>
                         <ProgressRing x:Name="PreviewProgress" Visibility="Collapsed" Width="32" Height="32"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <TextBlock x:Name="PreviewError" TextWrapping="Wrap" Visibility="Collapsed" />
+                        <TextBlock x:Name="PreviewError" Margin="8,4,0,0" TextWrapping="Wrap"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
                     </Grid>
                 </Grid>
                 </SplitView.Pane>

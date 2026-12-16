@@ -44,7 +44,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Grid Grid.Row="0" Padding="24,12,20,10">
+                <Grid Grid.Row="0" Padding="24,12,20,10" ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="0.5*" />
                         <ColumnDefinition Width="1.2*" />
@@ -64,10 +64,11 @@
                            Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
                 <ListView x:Name="AppealsList" Grid.Row="2" Margin="4,2,4,6" SelectionMode="Single"
                           IsItemClickEnabled="True" ItemClick="AppealsList_ItemClick"
+                          SelectionChanged="AppealsList_SelectionChanged" KeyDown="AppealsList_KeyDown"
                           IsDoubleTapEnabled="True" DoubleTapped="AppealsList_DoubleTapped">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:AppealRow">
-                            <Grid Padding="4,10" Background="Transparent">
+                            <Grid Padding="4,10" ColumnSpacing="12" Background="Transparent">
                                 <Grid.ContextFlyout>
                                     <MenuFlyout>
                                         <MenuFlyoutItem Text="Открыть / Редактировать"

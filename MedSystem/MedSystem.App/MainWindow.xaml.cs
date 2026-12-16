@@ -25,6 +25,7 @@ namespace MedSystem.App
         private object? _currentNavItem;
         private InlineEditRequest? _inlineEdit;
         private Button? _editedPreviewButton;
+        private bool _previewPreferredOpen;
 
         internal event Action<bool>? PreviewVisibilityChanged;
         internal bool IsPreviewOpen => DetailsSplit.IsPaneOpen;
@@ -55,7 +56,8 @@ namespace MedSystem.App
             };
 
             ThemeHelper.Initialize(this);
-            ApplyPreviewVisibility(ApplicationData.Current.LocalSettings.Values[PreviewOpenSetting] is true);
+            _previewPreferredOpen = ApplicationData.Current.LocalSettings.Values[PreviewOpenSetting] is true;
+            ApplyPreviewVisibility(false);
             ContentFrame.Navigate(typeof(HomePage));
 
             if (!string.IsNullOrWhiteSpace(App.StartupWarning))
@@ -131,6 +133,7 @@ namespace MedSystem.App
         private void ContentFrame_Navigated(object sender, NavigationEventArgs args)
         {
             _pageParameter = args.Parameter;
+            ApplyPreviewVisibility(_previewPreferredOpen && SupportsPreview(args.SourcePageType));
             RefreshPreview(resetContent: true);
             var selected = args.SourcePageType == typeof(SettingsPage)
                 ? Nav.SettingsItem
@@ -143,6 +146,14 @@ namespace MedSystem.App
             }
         }
 
+        private static bool SupportsPreview(Type? page) =>
+            page == typeof(EmployeesPage)
+            || page == typeof(StudentsPage)
+            || page == typeof(MedicinesPage)
+            || page == typeof(AppealsPage)
+            || page == typeof(JournalPage)
+            || page == typeof(StudentCardPage);
+
         private static Type? GetPageType(string? tag) => tag switch
         {
             "home" => typeof(HomePage),
@@ -154,6 +165,64 @@ namespace MedSystem.App
             "trash" => typeof(TrashPage),
             _ => null,
         };
+
+        private bool _quickSearchOpen;
+
+        private void SearchShortcut_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            if (ContentFrame.Content is IPageShortcuts page)
+            {
+                page.FocusSearch();
+                args.Handled = true;
+            }
+        }
+
+        private void NewRecordShortcut_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            if (!KeepInlineEditor() && ContentFrame.Content is IPageShortcuts page)
+            {
+                page.CreateNew();
+                args.Handled = true;
+            }
+        }
+
+        private async void QuickSearchShortcut_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            args.Handled = true;
+            if (_quickSearchOpen || RootLayout.XamlRoot == null || KeepInlineEditor())
+                return;
+
+            _quickSearchOpen = true;
+            try
+            {
+                var selection = await QuickSearchDialog.ShowAsync(RootLayout.XamlRoot);
+                if (selection == null)
+                    return;
+
+                if (selection.CreateAppeal && selection.Kind == RecordKind.Student)
+                {
+                    ContentFrame.Navigate(typeof(AppealFormPage), new NewAppealForStudent { StudentId = selection.Id });
+                    return;
+                }
+
+                switch (selection.Kind)
+                {
+                    case RecordKind.Student:
+                        ContentFrame.Navigate(typeof(StudentCardPage), selection.Id);
+                        break;
+                    case RecordKind.Employee:
+                        ContentFrame.Navigate(typeof(EmployeeCardPage), selection.Id);
+                        break;
+                    case RecordKind.Medicine:
+                        ContentFrame.Navigate(typeof(MedicineFormPage), selection.Id);
+                        break;
+                }
+            }
+            finally
+            {
+                _quickSearchOpen = false;
+            }
+        }
 
         private void RootLayout_KeyDown(object sender, KeyRoutedEventArgs args)
         {
@@ -245,10 +314,20 @@ namespace MedSystem.App
 
             _ = _previewLoader.RunAsync(async token =>
             {
-                RecordDetails? details;
+                (RecordDetails? Details, long? AppealStudentId, long? MedicineQuantity) loaded;
                 try
                 {
-                    details = await Task.Run(() => RecordDetails.Load(kind, id), token);
+                    loaded = await Task.Run(() =>
+                    {
+                        var details = RecordDetails.Load(kind, id);
+                        long? appealStudentId = kind == RecordKind.Appeal
+                            ? AppealRepository.GetById(id)?.StudentId
+                            : null;
+                        long? medicineQuantity = kind == RecordKind.Medicine
+                            ? MedicineRepository.GetById(id)?.Quantity
+                            : null;
+                        return (details, appealStudentId, medicineQuantity);
+                    }, token);
                 }
                 catch (Exception) when (token.IsCancellationRequested)
                 {
@@ -256,17 +335,18 @@ namespace MedSystem.App
                 }
                 token.ThrowIfCancellationRequested();
 
-                if (details == null)
+                if (loaded.Details == null)
                 {
                     ClearPreview();
                     ShowPreviewError("Запись не найдена.");
                     return;
                 }
 
-                _displayedPreview = details;
+                _displayedPreview = loaded.Details;
                 var canEdit = ContentFrame.CurrentSourcePageType == target.Page;
-                ShowPreviewTitle(details.Title, canEdit);
-                PreviewFields.Show(details, canEdit);
+                ShowPreviewTitle(loaded.Details.Title, canEdit);
+                BuildPreviewActions(kind, id, loaded.AppealStudentId, loaded.MedicineQuantity);
+                PreviewFields.Show(loaded.Details, canEdit, isPreview: true);
             }, loading =>
             {
                 var showProgress = loading && _displayedPreview == null;
@@ -283,7 +363,105 @@ namespace MedSystem.App
         {
             _displayedPreview = null;
             ShowPreviewTitle("Предпросмотр", canEdit: false);
-            PreviewFields.Show(null);
+            PreviewActions.Children.Clear();
+            PreviewActions.Visibility = Visibility.Collapsed;
+            PreviewFields.Show(null, isPreview: true);
+        }
+
+        private void BuildPreviewActions(RecordKind kind, long id, long? appealStudentId, long? medicineQuantity)
+        {
+            PreviewActions.Children.Clear();
+
+            switch (kind)
+            {
+                case RecordKind.Student:
+                    PreviewActions.Children.Add(CreatePreviewAction("+ Обращение", isAccent: true,
+                        () => NavigateFromPreview(typeof(AppealFormPage), new NewAppealForStudent { StudentId = id })));
+                    PreviewActions.Children.Add(CreatePreviewAction("Карточка", isAccent: false,
+                        () => NavigateFromPreview(typeof(StudentCardPage), id)));
+                    break;
+                case RecordKind.Employee:
+                    PreviewActions.Children.Add(CreatePreviewAction("Карточка", isAccent: false,
+                        () => NavigateFromPreview(typeof(EmployeeCardPage), id)));
+                    PreviewActions.Children.Add(CreatePreviewAction("Изменить", isAccent: false,
+                        () => NavigateFromPreview(typeof(EmployeeFormPage), id)));
+                    break;
+                case RecordKind.Medicine:
+                    var minusBtn = CreatePreviewAction("−1", isAccent: false, () => _ = AdjustMedicineQuantityAsync(id, -1));
+                    minusBtn.IsEnabled = medicineQuantity is > 0;
+                    ToolTipService.SetToolTip(minusBtn, "Списать 1 шт.");
+                    var plusBtn = CreatePreviewAction("+1", isAccent: false, () => _ = AdjustMedicineQuantityAsync(id, 1));
+                    ToolTipService.SetToolTip(plusBtn, "Добавить 1 шт.");
+                    PreviewActions.Children.Add(minusBtn);
+                    PreviewActions.Children.Add(plusBtn);
+                    PreviewActions.Children.Add(CreatePreviewAction("Изменить", isAccent: false,
+                        () => NavigateFromPreview(typeof(MedicineFormPage), id)));
+                    break;
+                case RecordKind.Appeal:
+                    PreviewActions.Children.Add(CreatePreviewAction("Открыть", isAccent: false,
+                        () => NavigateFromPreview(typeof(AppealFormPage), id)));
+                    if (appealStudentId is > 0 && ContentFrame.CurrentSourcePageType != typeof(StudentCardPage))
+                    {
+                        PreviewActions.Children.Add(CreatePreviewAction("Студент", isAccent: false,
+                            () => NavigateFromPreview(typeof(StudentCardPage), appealStudentId.Value)));
+                    }
+                    break;
+            }
+
+            PreviewActions.Visibility = PreviewActions.Children.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private Button CreatePreviewAction(string text, bool isAccent, Action onClick)
+        {
+            var button = new Button
+            {
+                Content = text,
+                Padding = new Thickness(10, 4, 10, 4),
+            };
+            if (isAccent && Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) && style is Style accentStyle)
+                button.Style = accentStyle;
+            button.Click += (_, _) => onClick();
+            return button;
+        }
+
+        private void NavigateFromPreview(Type pageType, object parameter)
+        {
+            if (KeepInlineEditor())
+                return;
+
+            ContentFrame.Navigate(pageType, parameter);
+        }
+
+        private async Task AdjustMedicineQuantityAsync(long id, long delta)
+        {
+            if (KeepInlineEditor())
+                return;
+
+            try
+            {
+                var updated = await Task.Run(() =>
+                {
+                    if (MedicineRepository.GetById(id) is not { } medicine)
+                        return false;
+                    var next = medicine.Quantity + delta;
+                    if (next < 0)
+                        return false;
+                    return MedicineRepository.UpdateStock(id, next, medicine.ExpirationDate);
+                });
+                if (!updated)
+                    return;
+
+                if (ContentFrame.Content is IRecordRefresh page)
+                    page.RefreshRecords();
+                else
+                    RefreshPreview();
+            }
+            catch (Exception ex)
+            {
+                ShowPreviewError($"Не удалось изменить количество. {ex.Message}");
+            }
         }
 
         private void ShowPreviewError(string message)
@@ -294,11 +472,12 @@ namespace MedSystem.App
 
         internal void SetPreviewOpen(bool open)
         {
-            if (open == IsPreviewOpen || KeepInlineEditor())
+            if (KeepInlineEditor())
                 return;
 
-            ApplyPreviewVisibility(open);
+            _previewPreferredOpen = open;
             ApplicationData.Current.LocalSettings.Values[PreviewOpenSetting] = open;
+            ApplyPreviewVisibility(open && SupportsPreview(ContentFrame.CurrentSourcePageType));
             RefreshPreview();
         }
 
@@ -325,6 +504,12 @@ namespace MedSystem.App
             if (_displayedPreview is { } details)
                 StartInlineEdit(details.TitleField, PreviewTitleEdit, PreviewTitleEditor);
         }
+
+        private void PreviewTitleEdit_PointerEntered(object sender, PointerRoutedEventArgs e) =>
+            PreviewTitleEditIcon.Opacity = 0.9;
+
+        private void PreviewTitleEdit_PointerExited(object sender, PointerRoutedEventArgs e) =>
+            PreviewTitleEditIcon.Opacity = 0.3;
 
         private void StartInlineEdit(RecordFieldKey field, Button fieldButton, ContentControl host)
         {

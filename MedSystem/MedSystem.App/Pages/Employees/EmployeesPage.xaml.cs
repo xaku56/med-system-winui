@@ -13,6 +13,12 @@ using MedSystem.Data.Repositories;
 
 namespace MedSystem.App.Pages
 {
+    public sealed class EmployeesPageParameters
+    {
+        public int? StatusFilter { get; init; }
+        public bool? ShowArchived { get; init; }
+    }
+
     /// <summary>Строка таблицы сотрудников (модель для отображения).</summary>
     public class EmployeeRow
     {
@@ -33,7 +39,7 @@ namespace MedSystem.App.Pages
         public Microsoft.UI.Xaml.Media.Brush FluorographyFg { get; set; } = Badges.NormalFg;
     }
 
-    public sealed partial class EmployeesPage : Page, IRecordRefresh
+    public sealed partial class EmployeesPage : Page, IRecordRefresh, IPageShortcuts
     {
         private const int PageSize = Pagination.DefaultPageSize;
 
@@ -54,9 +60,24 @@ namespace MedSystem.App.Pages
 
         void IRecordRefresh.RefreshRecords() => _ = LoadDataAsync();
 
+        void IPageShortcuts.FocusSearch()
+        {
+            SearchBox.Focus(FocusState.Programmatic);
+            SearchBox.SelectAll();
+        }
+
+        void IPageShortcuts.CreateNew() => Frame.Navigate(typeof(EmployeeFormPage), 0L);
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
+            if (e.Parameter is EmployeesPageParameters parameters)
+            {
+                if (parameters.ShowArchived is { } archived)
+                    LifecycleBox.SelectedIndex = archived ? 1 : 0;
+                if (parameters.StatusFilter is { } filter)
+                    FilterBox.SelectedIndex = filter;
+            }
             _isPageActive = true;
             _page = 1;
             _ = LoadDataAsync();
@@ -216,6 +237,21 @@ namespace MedSystem.App.Pages
         {
             if (e.ClickedItem is EmployeeRow row)
                 (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Employee, row.Id);
+        }
+
+        private void EmployeesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (EmployeesList.SelectedItem is EmployeeRow row)
+                (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Employee, row.Id);
+        }
+
+        private void EmployeesList_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter && EmployeesList.SelectedItem is EmployeeRow row)
+            {
+                e.Handled = true;
+                Frame.Navigate(typeof(EmployeeCardPage), row.Id);
+            }
         }
 
         private void EmployeesList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)

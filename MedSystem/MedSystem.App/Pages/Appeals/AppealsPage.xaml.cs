@@ -26,7 +26,7 @@ namespace MedSystem.App.Pages
         public Visibility StudentCardVisibility { get; set; } = Visibility.Collapsed;
     }
 
-    public sealed partial class AppealsPage : Page, IRecordRefresh
+    public sealed partial class AppealsPage : Page, IRecordRefresh, IPageShortcuts
     {
         private const int PageSize = Pagination.DefaultPageSize;
 
@@ -46,6 +46,14 @@ namespace MedSystem.App.Pages
         }
 
         void IRecordRefresh.RefreshRecords() => _ = LoadDataAsync();
+
+        void IPageShortcuts.FocusSearch()
+        {
+            SearchBox.Focus(FocusState.Programmatic);
+            SearchBox.SelectAll();
+        }
+
+        void IPageShortcuts.CreateNew() => Frame.Navigate(typeof(AppealFormPage), 0L);
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
@@ -185,6 +193,21 @@ namespace MedSystem.App.Pages
         {
             if (e.ClickedItem is AppealRow row)
                 (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Appeal, row.Id);
+        }
+
+        private void AppealsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (AppealsList.SelectedItem is AppealRow row)
+                (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Appeal, row.Id);
+        }
+
+        private void AppealsList_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter && AppealsList.SelectedItem is AppealRow row)
+            {
+                e.Handled = true;
+                Frame.Navigate(typeof(AppealFormPage), row.Id);
+            }
         }
 
         private void AppealsList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)

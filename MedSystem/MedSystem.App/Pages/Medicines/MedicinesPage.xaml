@@ -58,7 +58,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Grid Grid.Row="0" Padding="24,12,20,10">
+                <Grid Grid.Row="0" Padding="24,12,20,10" ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="2*" />
                         <ColumnDefinition Width="0.7*" />
@@ -74,10 +74,11 @@
                            Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
                 <ListView x:Name="MedicinesList" Grid.Row="2" Margin="4,2,4,6" SelectionMode="Single"
                           IsItemClickEnabled="True" ItemClick="MedicinesList_ItemClick"
+                          SelectionChanged="MedicinesList_SelectionChanged" KeyDown="MedicinesList_KeyDown"
                           IsDoubleTapEnabled="True" DoubleTapped="MedicinesList_DoubleTapped">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:MedicineRow">
-                            <Grid Padding="4,10" Background="Transparent">
+                            <Grid Padding="4,10" ColumnSpacing="12" Background="Transparent">
                                 <Grid.ContextFlyout>
                                     <MenuFlyout>
                                         <MenuFlyoutItem Text="Открыть / Редактировать"
@@ -93,16 +94,18 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="{x:Bind Name}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="0" Text="{x:Bind Name}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
                                 <Border Grid.Column="1" Background="{x:Bind QtyBg}" CornerRadius="4"
-                                Padding="10,2" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind Quantity}" Foreground="{x:Bind QtyFg}" FontSize="12" />
-                        </Border>
-                                <TextBlock Grid.Column="2" Text="{x:Bind Dosage}" Opacity="0.8" VerticalAlignment="Center" />
+                                        Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind Quantity}" Foreground="{x:Bind QtyFg}" FontSize="12" />
+                                </Border>
+                                <TextBlock Grid.Column="2" Text="{x:Bind Dosage}" Opacity="0.8"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 <Border Grid.Column="3" Background="{x:Bind DateBg}" CornerRadius="4"
-                                Padding="10,2" Margin="-10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind ExpirationDate}" Foreground="{x:Bind DateFg}" FontSize="12" />
-                        </Border>
+                                        Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ExpirationDate}" Foreground="{x:Bind DateFg}" FontSize="12" />
+                                </Border>
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>

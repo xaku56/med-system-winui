@@ -12,12 +12,24 @@
                         <TextBlock Text="{x:Bind Field.DisplayValue}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </StackPanel>
                     <Button Tag="{x:Bind Field}" Visibility="{x:Bind EditVisibility}" Click="EditField_Click"
+                            PointerEntered="EditField_PointerEntered" PointerExited="EditField_PointerExited"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,6"
-                            Background="Transparent" BorderThickness="0" AutomationProperties.Name="{x:Bind EditName}">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="{x:Bind Field.Label}" TextWrapping="Wrap" FontSize="12" Opacity="0.6" />
-                            <TextBlock Text="{x:Bind Field.DisplayValue}" TextWrapping="Wrap" />
-                        </StackPanel>
+                            Background="Transparent" BorderThickness="0"
+                            ToolTipService.ToolTip="Нажмите, чтобы изменить"
+                            AutomationProperties.Name="{x:Bind EditName}">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="{x:Bind Field.Label}" TextWrapping="Wrap" FontSize="12"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="{x:Bind Field.DisplayValue}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <FontIcon Grid.Column="1" Glyph="&#xE70F;" FontSize="11" VerticalAlignment="Center"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" Opacity="0.3" />
+                        </Grid>
                     </Button>
                     <ContentControl Visibility="Collapsed" HorizontalContentAlignment="Stretch" />
                 </Grid>

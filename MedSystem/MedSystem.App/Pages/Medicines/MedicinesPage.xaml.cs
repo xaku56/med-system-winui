@@ -14,6 +14,11 @@ using MedSystem.Data.Repositories;
 
 namespace MedSystem.App.Pages
 {
+    public sealed class MedicinesPageParameters
+    {
+        public int? StatusFilter { get; init; }
+    }
+
     public class MedicineRow
     {
         public long Id { get; set; }
@@ -27,7 +32,7 @@ namespace MedSystem.App.Pages
         public Brush DateFg { get; set; } = Badges.NormalFg;
     }
 
-    public sealed partial class MedicinesPage : Page, IRecordRefresh
+    public sealed partial class MedicinesPage : Page, IRecordRefresh, IPageShortcuts
     {
         private const int PageSize = Pagination.DefaultPageSize;
 
@@ -48,9 +53,19 @@ namespace MedSystem.App.Pages
 
         void IRecordRefresh.RefreshRecords() => _ = LoadDataAsync();
 
+        void IPageShortcuts.FocusSearch()
+        {
+            SearchBox.Focus(FocusState.Programmatic);
+            SearchBox.SelectAll();
+        }
+
+        void IPageShortcuts.CreateNew() => Frame.Navigate(typeof(MedicineFormPage), 0L);
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
+            if (e.Parameter is MedicinesPageParameters { StatusFilter: { } filter })
+                FilterBox.SelectedIndex = filter;
             _isPageActive = true;
             _page = 1;
             _ = LoadDataAsync();
@@ -215,6 +230,21 @@ namespace MedSystem.App.Pages
         {
             if (e.ClickedItem is MedicineRow row)
                 (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Medicine, row.Id);
+        }
+
+        private void MedicinesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (MedicinesList.SelectedItem is MedicineRow row)
+                (App.CurrentWindow as MainWindow)?.ShowPreview(RecordKind.Medicine, row.Id);
+        }
+
+        private void MedicinesList_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter && MedicinesList.SelectedItem is MedicineRow row)
+            {
+                e.Handled = true;
+                Frame.Navigate(typeof(MedicineFormPage), row.Id);
+            }
         }
 
         private void MedicinesList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
