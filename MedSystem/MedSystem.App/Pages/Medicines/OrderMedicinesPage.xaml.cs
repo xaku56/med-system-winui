@@ -9,6 +9,7 @@ using MedSystem.App.UI;
 using MedSystem.Core;
 using MedSystem.Core.Models;
 using MedSystem.Core.Validation;
+using MedSystem.Data;
 using MedSystem.Data.Repositories;
 
 namespace MedSystem.App.Pages
@@ -82,6 +83,7 @@ namespace MedSystem.App.Pages
 
             try
             {
+                BackupService.CreateOperationBackup("order_medicines");
                 // Одна транзакция: при ошибке база останется нетронутой
                 MedicineRepository.Reorder(selected.Select(r => (r.Id, new Medicine
                 {

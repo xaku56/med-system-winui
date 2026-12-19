@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Navigation;
 using MedSystem.App.UI;
 using MedSystem.Core;
 using MedSystem.Core.Models;
+using MedSystem.Data;
 using MedSystem.Data.Repositories;
 
 namespace MedSystem.App.Pages
@@ -165,7 +166,11 @@ namespace MedSystem.App.Pages
                 preview += "\n\n" + string.Join("\n", added.Take(5).Select(item => $"{item.Code} — {item.Name}"));
                 if (!await Dialogs.ConfirmAsync(this, "Добавить диагнозы?", preview, "Импортировать"))
                     return;
-                var count = await Task.Run(() => IcdRepository.Import(added));
+                var count = await Task.Run(() =>
+                {
+                    BackupService.CreateOperationBackup("import_icd");
+                    return IcdRepository.Import(added);
+                });
                 await LoadDataAsync();
                 await Dialogs.MessageAsync(this, "Импорт завершён", $"Добавлено диагнозов: {count}.");
             }

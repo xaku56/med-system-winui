@@ -10,7 +10,7 @@
 - **UI**: WinUI 3 — `Microsoft.WindowsAppSDK` `2.2.0`, `Microsoft.Windows.SDK.BuildTools` `10.0.28000.2270`, `<DefaultLanguage>ru-RU</DefaultLanguage>`, Fluent Design (Mica, `NavigationView`, панель предпросмотра с инлайн-редактированием и быстрыми действиями).
 - **Хранение данных**: локальная БД SQLite — `Microsoft.Data.Sqlite` `11.0.0`, схема версии `3` (`PRAGMA user_version = 3`).
 - **Упаковка и дистрибуция**: self-contained MSIX (`AppxBundle=Always`, платформы `x86|x64`, профили публикации `win-x86`, `win-x64`, `win-arm64`).
-- **Тестирование**: консольный проект `MedSystem.Checks` (без сторонних тестовых фреймворков, 146 регрессионных проверок на временной SQLite-БД).
+- **Тестирование**: консольный проект `MedSystem.Checks` (без сторонних тестовых фреймворков, 156 регрессионных проверок на временной SQLite-БД).
 
 ## Команды
 
@@ -20,7 +20,7 @@
 # Сборка всего решения без подписи MSIX (проверено: OK, 0 ошибок)
 dotnet build MedSystem/MedSystem.slnx -c Release -p:Platform=x64 -p:AppxPackageSigningEnabled=false
 
-# Сборка и запуск регрессионных проверок (проверено: OK, Passed 146 regression checks)
+# Сборка и запуск регрессионных проверок (проверено: OK, Passed 156 regression checks)
 dotnet build MedSystem/MedSystem.Checks -c Release -m:1 -p:UseSharedCompilation=false
 dotnet run --project MedSystem/MedSystem.Checks -c Release --no-build --no-restore
 
@@ -51,11 +51,11 @@ MedSystem/
 │   ├── StudentDocxReader.cs        Парсер списков студентов из DOCX
 │   └── IcdImport.cs                Парсер справочника МКБ-10 из CSV
 ├── MedSystem.Data/                 Слой данных SQLite
-│   ├── Db.cs                       Открытие соединений, ForeignKeys=true, SQL-функции (contains_ci, equals_ci, person_status, medicine_status)
+│   ├── Db.cs                       Открытие соединений, ForeignKeys=true, WAL, busy_timeout=5000, SQL-функции (contains_ci, equals_ci, person_status, medicine_status)
 │   ├── DatabaseInitializer.cs      DDL, версионированные миграции (v0→v3), начальный сид МКБ-10, бэкап перед апгрейдом
 │   ├── MedicalMigration.cs         Миграция v3: таблицы student_observations и medical_specialties
 │   ├── AppealMigration.cs          Миграция v3: таблица complaint_templates и индекс журнала
-│   ├── BackupService.cs            Автобэкапы раз в сутки (хранятся 10), ручные копии, валидация, восстановление
+│   ├── BackupService.cs            Двухуровневые бэкапы (быстрые раз в 15 мин по изменениям — 12, перед операциями — 10, суточные — 10), список точек восстановления, валидация, восстановление
 │   ├── PageResult.cs               Общая обёртка постраничного результата PageResult<T>
 │   └── Repositories/               Репозитории: Student, Employee, Group, Medicine, Appeal, Icd, Dashboard, Trash, Specialty, ComplaintTemplate, StudentImport
 ├── MedSystem.App/                  WinUI 3 приложение и MSIX-манифест

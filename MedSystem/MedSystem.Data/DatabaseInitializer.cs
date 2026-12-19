@@ -61,6 +61,7 @@ public static class DatabaseInitializer
 
         // Для замены родительской таблицы groups используется отдельное соединение.
         using var conn = Db.Open(pooling: false);
+        Execute(conn, "PRAGMA journal_mode = WAL");
         var rebuildGroups = GetSchemaVersion(conn) < 3;
         if (rebuildGroups)
             Execute(conn, "PRAGMA foreign_keys = OFF");

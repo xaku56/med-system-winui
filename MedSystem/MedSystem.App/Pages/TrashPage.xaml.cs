@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using MedSystem.App.UI;
+using MedSystem.Data;
 using MedSystem.Data.Repositories;
 
 namespace MedSystem.App.Pages
@@ -162,7 +163,11 @@ namespace MedSystem.App.Pages
 
             try
             {
-                await Task.Run(TrashRepository.EmptyTrash);
+                await Task.Run(() =>
+                {
+                    BackupService.CreateOperationBackup("empty_trash");
+                    TrashRepository.EmptyTrash();
+                });
                 _page = 1;
                 await LoadAsync();
             }

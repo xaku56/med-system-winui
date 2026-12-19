@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -12,6 +13,13 @@ using Windows.Storage.Pickers;
 
 namespace MedSystem.App.Pages
 {
+    public sealed class BackupRow
+    {
+        public string FullPath { get; init; } = "";
+        public string KindLabel { get; init; } = "";
+        public string Details { get; init; } = "";
+    }
+
     public sealed partial class SettingsPage : Page
     {
         private bool _loading;
@@ -134,6 +142,17 @@ namespace MedSystem.App.Pages
             if (file == null)
                 return;
 
+            await RestoreFromPathAsync(file.Path);
+        }
+
+        private async void RestoreFromListButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { Tag: string path })
+                await RestoreFromPathAsync(path);
+        }
+
+        private async Task RestoreFromPathAsync(string backupPath)
+        {
             if (!await Dialogs.ConfirmAsync(this, "Восстановить базу данных?",
                 "Текущая база будет сохранена в страховочную копию, затем заменена выбранной. После восстановления приложение закроется.", "Восстановить"))
                 return;
@@ -141,7 +160,7 @@ namespace MedSystem.App.Pages
             SetBackupBusy(true);
             try
             {
-                var safetyBackup = await Task.Run(() => BackupService.RestoreBackup(file.Path));
+                var safetyBackup = await Task.Run(() => BackupService.RestoreBackup(backupPath));
                 await Dialogs.MessageAsync(this,
                     "База восстановлена",
                     $"Перед восстановлением создана страховочная копия:\n{safetyBackup}\n\nПриложение сейчас закроется. Запустите его снова.");
@@ -159,16 +178,40 @@ namespace MedSystem.App.Pages
 
         private void UpdateBackupStatus()
         {
-            var latestPath = BackupService.GetLatestBackupPath();
-            BackupStatusText.Text = latestPath == null
-                ? "Автоматических копий пока нет."
-                : $"Последняя внутренняя копия: {File.GetLastWriteTime(latestPath):dd.MM.yyyy HH:mm}\n{latestPath}";
+            var entries = BackupService.GetAvailableBackups();
+            if (entries.Count == 0)
+            {
+                BackupStatusText.Text = "Внутренних копий пока нет.";
+                BackupList.ItemsSource = null;
+                BackupListHeader.Visibility = Visibility.Collapsed;
+                BackupListBorder.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var latest = entries[0];
+            BackupStatusText.Text = $"Последняя копия: {latest.CreatedAtLocal:dd.MM.yyyy HH:mm} ({latest.KindLabel})";
+            BackupList.ItemsSource = entries.Select(entry => new BackupRow
+            {
+                FullPath = entry.FullPath,
+                KindLabel = entry.KindLabel,
+                Details = $"{entry.CreatedAtLocal:dd.MM.yyyy HH:mm} · {FormatSize(entry.SizeBytes)}",
+            }).ToList();
+            BackupListHeader.Visibility = Visibility.Visible;
+            BackupListBorder.Visibility = Visibility.Visible;
         }
+
+        private static string FormatSize(long bytes) => bytes switch
+        {
+            >= 1024 * 1024 => $"{bytes / (1024.0 * 1024.0):0.#} МБ",
+            >= 1024 => $"{Math.Max(1, bytes / 1024)} КБ",
+            _ => $"{bytes} Б",
+        };
 
         private void SetBackupBusy(bool isBusy)
         {
             CreateBackupButton.IsEnabled = !isBusy;
             RestoreBackupButton.IsEnabled = !isBusy;
+            BackupList.IsEnabled = !isBusy;
             BackupProgress.IsActive = isBusy;
             BackupProgress.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
         }

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using MedSystem.App.Pages;
 using MedSystem.App.UI;
+using MedSystem.Data;
 using MedSystem.Data.Repositories;
 using Windows.Storage;
 using Windows.System;
@@ -26,6 +27,7 @@ namespace MedSystem.App
         private InlineEditRequest? _inlineEdit;
         private Button? _editedPreviewButton;
         private bool _previewPreferredOpen;
+        private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _quickBackupTimer;
 
         internal event Action<bool>? PreviewVisibilityChanged;
         internal bool IsPreviewOpen => DetailsSplit.IsPaneOpen;
@@ -71,6 +73,25 @@ namespace MedSystem.App
             // Автоперевод групп на следующий курс (раз в год после 15 августа)
             DispatcherQueue.TryEnqueue(CheckAcademicYear);
             DispatcherQueue.TryEnqueue(CleanupTrash);
+
+            // Фоновые частые точки отката (раз в 15 минут, только если БД менялась)
+            _quickBackupTimer = DispatcherQueue.CreateTimer();
+            _quickBackupTimer.Interval = BackupService.QuickBackupInterval;
+            _quickBackupTimer.Tick += (_, _) => _ = RunQuickBackupAsync();
+            _quickBackupTimer.Start();
+            Closed += (_, _) => _quickBackupTimer.Stop();
+        }
+
+        private static async Task RunQuickBackupAsync()
+        {
+            try
+            {
+                await Task.Run(() => BackupService.CreateQuickBackupIfChanged());
+            }
+            catch
+            {
+                // Фоновая точка отката не должна прерывать работу оператора.
+            }
         }
 
         private async void CleanupTrash()

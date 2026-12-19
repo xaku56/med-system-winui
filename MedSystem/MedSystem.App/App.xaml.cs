@@ -33,6 +33,7 @@ namespace MedSystem.App
             }
 
             DatabaseInitializer.Initialize();
+            BackupService.CaptureQuickBackupBaseline();
 
             _window = new MainWindow();
             CurrentWindow = _window;

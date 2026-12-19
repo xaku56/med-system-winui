@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MedSystem.Data;
 using MedSystem.Data.Repositories;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -104,6 +105,7 @@ public sealed partial class StudentImportDialog : ContentDialog
     {
         try
         {
+            BackupService.CreateOperationBackup("import_students");
             Imported = _preview.Save();
         }
         catch (Exception ex)

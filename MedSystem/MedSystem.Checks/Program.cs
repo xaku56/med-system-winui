@@ -471,6 +471,31 @@ try
     BackupService.ValidateBackup(backup);
     Check(File.Exists(backup), "backup validates");
     ExpectFailure<InvalidOperationException>(() => BackupService.CreateManualBackup(Db.DbPath), "backup cannot overwrite live database");
+
+    // WAL, busy_timeout и двухуровневые резервные копии
+    using (var walConn = Db.Open())
+    using (var pragmaCmd = walConn.CreateCommand())
+    {
+        pragmaCmd.CommandText = "PRAGMA journal_mode";
+        Check(string.Equals(pragmaCmd.ExecuteScalar()?.ToString(), "wal", StringComparison.OrdinalIgnoreCase), "WAL journal mode enabled");
+        pragmaCmd.CommandText = "PRAGMA busy_timeout";
+        Check(Convert.ToInt32(pragmaCmd.ExecuteScalar()) >= 5000, "busy_timeout configured");
+    }
+    BackupService.CaptureQuickBackupBaseline();
+    Check(BackupService.CreateQuickBackupIfChanged(TimeSpan.Zero) is null, "quick backup skipped when database is unchanged");
+    var beforeOpBackup = BackupService.CreateOperationBackup("import_students");
+    Check(beforeOpBackup is not null && File.Exists(beforeOpBackup), "operation backup created");
+    MedicineRepository.Insert(new Medicine { Name = "Тест WAL", Dosage = "10 мг", Quantity = 3, ExpirationDate = "31.12.2099" });
+    var quickBackup = BackupService.CreateQuickBackupIfChanged(TimeSpan.Zero);
+    Check(quickBackup is not null && File.Exists(quickBackup), "quick backup created after database change");
+    Check(BackupService.CreateQuickBackupIfChanged(TimeSpan.Zero) is null, "quick backup skipped again without further changes");
+    var availableBackups = BackupService.GetAvailableBackups();
+    Check(availableBackups.Any(b => b.Kind == BackupKind.Quick && b.KindLabel == "Быстрая"), "quick backup classified");
+    Check(availableBackups.Any(b => b.Kind == BackupKind.BeforeOperation && b.KindLabel == "Перед импортом студентов"), "operation backup classified");
+    var restoredSafety = BackupService.RestoreBackup(beforeOpBackup!);
+    Check(File.Exists(restoredSafety), "safety backup created before restore");
+    Check(MedicineRepository.GetPage(new() { SearchText = "Тест WAL" }).TotalCount == 0, "restore rolls back WAL database to operation snapshot");
+
     Db.DbPath = Path.Combine(directory, "features.db");
     DatabaseInitializer.Initialize();
     var beforeBoundary = new DateTime(2026, 8, 14);

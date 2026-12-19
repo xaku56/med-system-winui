@@ -17,9 +17,8 @@ public static class Db
     public static string DbPath { get; set; } =
         Path.Combine(AppContext.BaseDirectory, "med_system.db");
 
-    /// <summary>Открывает соединение с включёнными внешними ключами.
-    /// Foreign Keys=True в строке подключения надёжнее ручного PRAGMA:
-    /// применяется и к соединениям из пула.</summary>
+    /// <summary>Открывает соединение с включёнными внешними ключами,
+    /// ожиданием разблокировки (busy_timeout) и оптимизацией записи под WAL.</summary>
     public static SqliteConnection Open(bool pooling = true)
     {
         var conn = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -27,6 +26,7 @@ public static class Db
             DataSource = DbPath,
             ForeignKeys = true,
             Pooling = pooling,
+            DefaultTimeout = 5,
         }.ToString());
         conn.CreateFunction<string?, string?, bool>(
             "contains_ci",
@@ -64,6 +64,9 @@ public static class Db
                 return (isExpired ? 1 : 0) | (isExpiring ? 2 : 0);
             });
         conn.Open();
+        using var pragma = conn.CreateCommand();
+        pragma.CommandText = "PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;";
+        pragma.ExecuteNonQuery();
         return conn;
     }
 }
