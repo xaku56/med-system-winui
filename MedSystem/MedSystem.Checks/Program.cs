@@ -511,8 +511,41 @@ try
         "reuse graduate name, keep archive identity and student");
     Check(GroupRepository.AdvanceAcademicYear(beforeBoundary.AddDays(2), manual: true) == 0,
         "manual annual action cannot repeat automatic graduation");
+    Check(GroupRepository.IsAcademicYearAlreadyAdvanced(beforeBoundary.AddDays(2)),
+        "detects that annual rollover already happened");
+    Check(GroupRepository.Insert("21 ПП"), "group for forced manual rollover");
+    Check(GroupRepository.AdvanceAcademicYear(beforeBoundary.AddDays(2), manual: true, force: true) == 2
+        && GroupRepository.GetAll().Any(g => g.Name == "31 ПП")
+        && GroupRepository.GetAll(archived: true).Count == 2,
+        "forced manual rollover advances groups by one course");
     Check(GroupRepository.AdvanceAcademicYear(new DateTime(2028, 1, 10)) == 1
-        && GroupRepository.GetAll(archived: true).Count == 2, "catch up missed rollover in January");
+        && GroupRepository.GetAll().Any(g => g.Name == "41 ПП"),
+        "catch up missed rollover in January");
+
+    // Удаление целой группы со студентами в корзину и восстановление.
+    var bulkGroup = GroupRepository.GetAll().Single(g => g.Name == "41 ПП");
+    StudentRepository.Insert(new Student { GroupId = bulkGroup.Id, LastName = "Групповой", FirstName = "Студент" });
+    StudentRepository.Insert(new Student { GroupId = bulkGroup.Id, LastName = "Удалённый", FirstName = "Ранее" });
+    var bulkStudents = StudentRepository.GetPage(new() { GroupId = bulkGroup.Id }).Items;
+    var bulkStudentId = bulkStudents.Single(s => s.LastName == "Групповой").Id;
+    var previouslyDeletedId = bulkStudents.Single(s => s.LastName == "Удалённый").Id;
+    StudentRepository.MoveToTrash(previouslyDeletedId);
+    Check(GroupRepository.MoveToTrashWithStudents(bulkGroup.Id) == 1, "move group with active students to trash");
+    Check(!GroupRepository.GetAll().Any(g => g.Id == bulkGroup.Id) && GroupRepository.GetStudentCount(bulkGroup.Id) == 0,
+        "group and its active student hidden after bulk trash");
+    Check(GroupRepository.Insert("41 ПП"), "active group can reuse trashed group name");
+    ExpectFailure<InvalidOperationException>(() => TrashRepository.Restore("group", bulkGroup.Id),
+        "restoring group with conflicting active name fails cleanly");
+    var conflictingGroup = GroupRepository.GetAll().Single(g => g.Name == "41 ПП");
+    GroupRepository.MoveToTrash(conflictingGroup.Id);
+    TrashRepository.DeletePermanently("group", conflictingGroup.Id);
+    TrashRepository.Restore("group", bulkGroup.Id);
+    Check(GroupRepository.GetAll().Any(g => g.Id == bulkGroup.Id) && GroupRepository.GetStudentCount(bulkGroup.Id) == 1,
+        "restoring group restores students trashed with it, keeping earlier deleted student in trash");
+    Check(GroupRepository.MoveToTrashWithStudents(bulkGroup.Id) == 1, "re-trash group with student");
+    TrashRepository.DeletePermanently("group", bulkGroup.Id);
+    Check(StudentRepository.GetById(bulkStudentId) == null && StudentRepository.GetById(previouslyDeletedId) == null,
+        "permanently deleting trashed group removes its trashed students too");
 
     var icd = IcdImport.Read(new StringReader("Код;Наименование\nJ06.9;Старая запись\nz99.1;\"Пример; с разделителем\"\nZ99.1;\"Пример; с разделителем\""));
     Check(icd.Count == 2 && IcdRepository.Import(icd) == 1 && IcdRepository.Import(icd) == 0

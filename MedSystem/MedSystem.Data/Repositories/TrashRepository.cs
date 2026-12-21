@@ -111,46 +111,86 @@ public static class TrashRepository
         using var conn = Db.Open();
         using var tx = conn.BeginTransaction();
 
-        // Если студент и его группа были удалены по отдельности, сначала
-        // возвращаем группу, чтобы активная запись не ссылалась на скрытую.
-        if (entityType == "student")
+        try
         {
-            using var restoreGroup = conn.CreateCommand();
-            restoreGroup.CommandText = """
-                UPDATE groups SET deleted_at = NULL
-                WHERE id = (SELECT group_id FROM students WHERE id = $id)
-                  AND deleted_at IS NOT NULL
-                """;
-            restoreGroup.Parameters.AddWithValue("$id", id);
-            restoreGroup.ExecuteNonQuery();
-        }
+            string? groupDeletedAt = null;
+            if (entityType == "group")
+            {
+                using var read = conn.CreateCommand();
+                read.CommandText = "SELECT deleted_at FROM groups WHERE id = $id AND deleted_at IS NOT NULL";
+                read.Parameters.AddWithValue("$id", id);
+                groupDeletedAt = read.ExecuteScalar() as string;
+            }
 
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = $"UPDATE {table} SET deleted_at = NULL WHERE id = $id AND deleted_at IS NOT NULL";
-        cmd.Parameters.AddWithValue("$id", id);
-        cmd.ExecuteNonQuery();
-        tx.Commit();
+            // Если студент и его группа были удалены по отдельности, сначала
+            // возвращаем группу, чтобы активная запись не ссылалась на скрытую.
+            if (entityType == "student")
+            {
+                using var restoreGroup = conn.CreateCommand();
+                restoreGroup.CommandText = """
+                    UPDATE groups SET deleted_at = NULL
+                    WHERE id = (SELECT group_id FROM students WHERE id = $id)
+                      AND deleted_at IS NOT NULL
+                    """;
+                restoreGroup.Parameters.AddWithValue("$id", id);
+                restoreGroup.ExecuteNonQuery();
+            }
+
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = $"UPDATE {table} SET deleted_at = NULL WHERE id = $id AND deleted_at IS NOT NULL";
+                cmd.Parameters.AddWithValue("$id", id);
+                cmd.ExecuteNonQuery();
+            }
+
+            // Если группа удалялась вместе со студентами, возвращаем их вместе с ней.
+            if (entityType == "group" && groupDeletedAt != null)
+            {
+                using var restoreStudents = conn.CreateCommand();
+                restoreStudents.CommandText = """
+                    UPDATE students SET deleted_at = NULL
+                    WHERE group_id = $id AND deleted_at = $deletedAt
+                    """;
+                restoreStudents.Parameters.AddWithValue("$id", id);
+                restoreStudents.Parameters.AddWithValue("$deletedAt", groupDeletedAt);
+                restoreStudents.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+        {
+            throw new InvalidOperationException(
+                "Активная группа с таким названием уже существует. Переименуйте или архивируйте её перед восстановлением.", ex);
+        }
     }
 
     public static void DeletePermanently(string entityType, long id)
     {
         var table = ResolveTable(entityType);
         using var conn = Db.Open();
+        using var tx = conn.BeginTransaction();
 
         if (entityType == "group")
         {
-            using var count = conn.CreateCommand();
-            count.CommandText = "SELECT COUNT(*) FROM students WHERE group_id = $id";
-            count.Parameters.AddWithValue("$id", id);
-            if (Convert.ToInt64(count.ExecuteScalar()) > 0)
+            using var activeCount = conn.CreateCommand();
+            activeCount.CommandText = "SELECT COUNT(*) FROM students WHERE group_id = $id AND deleted_at IS NULL";
+            activeCount.Parameters.AddWithValue("$id", id);
+            if (Convert.ToInt64(activeCount.ExecuteScalar()) > 0)
                 throw new InvalidOperationException(
-                    "Сначала восстановите группу или окончательно удалите связанных с ней студентов.");
+                    "Сначала восстановите группу или удалите активных студентов, связанных с ней.");
+
+            using var deleteStudents = conn.CreateCommand();
+            deleteStudents.CommandText = "DELETE FROM students WHERE group_id = $id AND deleted_at IS NOT NULL";
+            deleteStudents.Parameters.AddWithValue("$id", id);
+            deleteStudents.ExecuteNonQuery();
         }
 
         using var cmd = conn.CreateCommand();
         cmd.CommandText = $"DELETE FROM {table} WHERE id = $id AND deleted_at IS NOT NULL";
         cmd.Parameters.AddWithValue("$id", id);
         cmd.ExecuteNonQuery();
+        tx.Commit();
     }
 
     public static int EmptyTrash()

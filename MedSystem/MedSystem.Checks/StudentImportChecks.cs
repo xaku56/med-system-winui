@@ -140,6 +140,176 @@ public static class StudentImportChecks
         });
         Expect<InvalidOperationException>(() => crossGroup.Save(), "concurrent OMS match requires review");
         Check(!crossGroup.Rows.Single().Included && GroupRepository.GetAll().Count == 1, "new match detected before write");
+
+        VerifyNewFormats(w, Parse);
+    }
+
+    private static void VerifyNewFormats(XNamespace w, Func<XElement[], StudentRoster> parse)
+    {
+        XElement Run(string text, bool strike = false, string? color = null)
+        {
+            var rPr = new XElement(w + "rPr");
+            if (strike) rPr.Add(new XElement(w + "strike"));
+            if (color != null) rPr.Add(new XElement(w + "color", new XAttribute(w + "val", color)));
+            return new XElement(w + "r", rPr.HasElements ? rPr : null, new XElement(w + "t", text));
+        }
+        XElement P(params XElement[] runs) => new(w + "p", runs);
+        XElement PText(string text, bool strike = false, string? color = null) => P(Run(text, strike, color));
+        XElement Cell(params XElement[] paragraphs) => new(w + "tc", paragraphs);
+        XElement Row(params XElement[] cells) => new(w + "tr", cells);
+        XElement TextRow(params string[] values) => Row(values.Select(v => Cell(PText(v))).ToArray());
+
+        // Формат 1: несколько групп в одном файле (таблицы + нетабличный список, зачёркнутые и выбывшие).
+        var footerCell = Cell(PText("Приказ о зачислении 247/у от 17.08.2026"));
+        footerCell.AddFirst(new XElement(w + "tcPr", new XElement(w + "gridSpan", new XAttribute(w + "val", 5))));
+
+        var doc1 = parse([
+            PText("СПИСКИ ГРУПП"),
+            PText("29.02.11 Полиграфическое производство"),
+            PText("11 пп, 21пп, 31пп"),
+            PText("Группа 11пп"),
+            PText("Классный руководитель: Тестова Мария Ивановна"),
+            PText("Кол-во человек: 22"),
+            new XElement(w + "tbl",
+                TextRow("№п/п", "Прописка", "Дата рождения", "ФИО обучающегося", "Примечание"),
+                TextRow("1.", "Г.Примерск", "09.03.2011", "Альфанова Алина Петровна", ""),
+                Row(
+                    Cell(PText("")),
+                    Cell(PText("Г.Примерск", strike: true)),
+                    Cell(PText("12.02.2008", strike: true)),
+                    Cell(PText("Выбылова Ольга Ивановна", strike: true)),
+                    Cell(PText("Отч пр№330/у от28.09.26"))),
+                Row(
+                    Cell(PText("")),
+                    Cell(PText("Г.Образцовск", strike: true, color: "00B0F0")),
+                    Cell(PText("14.09.2009", strike: true, color: "00B0F0")),
+                    Cell(PText("Отпускная Кира Олеговна", strike: true, color: "00B0F0")),
+                    Cell(PText("Академ.пр№397/у от 29.10.26"))),
+                Row(footerCell)),
+            PText("Группа 21 ГД (54.01.20)"),
+            PText("Классный руководитель: Примерова Дарья Сергеевна"),
+            new XElement(w + "tbl",
+                TextRow("№", "Прописка", "Снилс", "Дата рождения", "ФИО студента", "Примечание"),
+                TextRow("1.", "г.Образцовск", "000-000-000 01", "03.07.2009", "Бетанова Вера Андреевна", "")),
+            PText("Группа 22 ГДК (54.01.20)"),
+            PText("Классный руководитель: Образцова Елена Павловна"),
+            PText("Свободные места бюджет: 0"),
+            PText("1. Гаммова Диана Сергеевна перев.из 31арх пр№337/у от 30.09.26 Примерск 23.08.2008гр"),
+            P(Run("2. Дельтова Валерия "), Run("(Вера)", strike: true), Run(" Николаевна см.им.пр№288/у от 04.09.26")),
+            PText("Епсилонова Анна Игоревна отч перев.пр№296/у от 07.09.26", strike: true),
+            PText("Дзетова Антонина Петровна отч. пр№232 от 09.07.26"),
+            PText("18.")
+        ]);
+
+        Check(doc1.GroupName == "", "multi-group file leaves single GroupName empty");
+        Check(doc1.Students.Count == 8, $"doc1 expected 8 students, got {doc1.Students.Count}");
+        Check(doc1.Students[0] is { GroupName: "11 ПП", LastName: "Альфанова", FirstName: "Алина", MiddleName: "Петровна", Address: "Г.Примерск", BirthDate: "09.03.2011" },
+            "doc1 table student fields and unified group name");
+        Check(doc1.Students[3] is { GroupName: "21 ГД", LastName: "Бетанова", BirthDate: "03.07.2009" },
+            "doc1 strips specialty code in parentheses");
+        Check(doc1.Students[4] is { GroupName: "22 ГДК", LastName: "Гаммова", FirstName: "Диана", MiddleName: "Сергеевна", Address: "Примерск", BirthDate: "23.08.2008" },
+            "doc1 list student extracts name, address and birth date");
+        Check(doc1.Students[5] is { GroupName: "22 ГДК", LastName: "Дельтова", FirstName: "Валерия", MiddleName: "Николаевна" },
+            "doc1 list student removes struck parenthetical name");
+
+        // Существующая в БД группа «11 ПП» должна сопоставиться с «11пп» без создания дубликата.
+        Check(GroupRepository.Insert("11 ПП"), "seed existing group with space and uppercase");
+        var groupsBefore = GroupRepository.GetAll().Count;
+
+        var preview1 = new StudentImport(doc1);
+        Check(preview1.IsMultiGroup, "doc1 detected as multi-group");
+        Check(preview1.Rows[0].Included && !preview1.Rows[1].Included && !preview1.Rows[2].Included,
+            "doc1 inactive table rows excluded by default");
+        Check(preview1.Rows[1].Status.Contains("Выбыл / отчислен") && preview1.Rows[2].Status.Contains("Академотпуск"),
+            "doc1 inactive reasons shown in status");
+        Check(preview1.Rows[3].Included && preview1.Rows[4].Included && preview1.Rows[5].Included,
+            "doc1 active list rows included");
+        Check(!preview1.Rows[6].Included && !preview1.Rows[7].Included,
+            "doc1 inactive list rows excluded by default");
+        Check(preview1.CanSave && preview1.SelectedGroupCount == 3, "doc1 ready to save 3 groups");
+
+        // Оператор может вручную включить выбывшего, если нужно.
+        preview1.Include(preview1.Rows[1], true);
+        Check(preview1.Rows[1].Included, "inactive row can be re-included manually");
+        preview1.Include(preview1.Rows[1], false);
+
+        Check(preview1.Save() == 4, "doc1 saves 4 active students across 3 groups");
+        Check(GroupRepository.GetAll().Count == groupsBefore + 2,
+            "11пп reused existing '11 ПП' group; only 21 ГД and 22 ГДК created");
+
+        // Формат 2: строительное отделение («11г –группа ...», нумерация в ФИО, Дата/Датарожде, цветные выбывшие).
+        var doc2 = parse([
+            PText("11г –группа 08.02.08 Монтаж и эксплуатация оборудования и систем газоснабжения"),
+            new XElement(w + "tbl",
+                TextRow("Прописка", "Дата", "фио", "Приказ о зачисление", "Приказ об отчисление", "договор"),
+                TextRow("Прим. обл.", "18.12.2009", "1. Первый Андрей Алексеевич", "247/у от 17.08.2026", "", ""),
+                TextRow("Тестовая обл.", "03,04,2008", "2. Вторая Нина Александровна", "343/у", "", ""),
+                TextRow("Учебная обл", "27.092010", "3. Третья Кристина Евгеньевна", "247/у от 17.08.2026", "", ""),
+                Row(
+                    Cell(PText("Г. Примерск", color: "0070C0")),
+                    Cell(PText("13.04.2008", color: "0070C0")),
+                    Cell(PText("Выбывший Данила Владимирович", color: "0070C0")),
+                    Cell(PText("247/у от 17.08.2026", color: "0070C0")),
+                    Cell(PText("334/у 30.09.2026", color: "0070C0")),
+                    Cell(PText(""))),
+                Row(
+                    Cell(PText("Г. Примерск", color: "0070C0")),
+                    Cell(PText("27.06.2008", color: "0070C0")),
+                    Cell(PText("Цветная Милена Александровна", color: "0070C0")),
+                    Cell(PText("11.09.2025г №368/у", color: "0070C0")),
+                    Cell(PText("")),
+                    Cell(PText(""))),
+                Row(
+                    Cell(PText("с.Тестовое", color: "548235")),
+                    Cell(PText("12.06.2004", color: "548235")),
+                    Cell(PText("Учебная Полина Владимировна", color: "548235")),
+                    Cell(PText("343/у", color: "548235")),
+                    Cell(PText("АО 321/у 25.08.2025", color: "548235")),
+                    Cell(PText("")))),
+            PText("41г –группа 08.02.08 Монтаж и эксплуатация оборудования и систем газоснабжения"),
+            new XElement(w + "tbl",
+                TextRow("Прописка", "Датарожде", "фио", "Приказ о зачисление", "Приказ об отчисление", "договор"),
+                TextRow("г. Примерск", "28.08.2007", "1. Четвертый Матвей Александрович", "212/у", "", ""))
+        ]);
+
+        Check(doc2.Students.Count == 7, $"doc2 expected 7 students, got {doc2.Students.Count}");
+        Check(doc2.Students[0] is { GroupName: "11 Г", LastName: "Первый", FirstName: "Андрей", MiddleName: "Алексеевич", Address: "Прим. обл.", BirthDate: "18.12.2009" },
+            "doc2 strips leading number from FIO and formats '<code > -группа' to unified style");
+        Check(doc2.Students[1].BirthDate == "03.04.2008" && doc2.Students[2].BirthDate == "27.09.2010",
+            "doc2 normalizes comma and missing-dot dates");
+        Check(doc2.Students[6] is { GroupName: "41 Г", LastName: "Четвертый", BirthDate: "28.08.2007" },
+            "doc2 handles 'Датарожде' header typo and unified group style");
+
+        var preview2 = new StudentImport(doc2);
+        Check(preview2.IsMultiGroup, "doc2 detected as multi-group");
+        Check(preview2.Rows[0].Included && preview2.Rows[1].Included && preview2.Rows[2].Included && preview2.Rows[6].Included,
+            "doc2 active rows included");
+        Check(!preview2.Rows[3].Included && !preview2.Rows[4].Included && !preview2.Rows[5].Included,
+            "doc2 colored/dismissed/academic-leave rows excluded by default");
+        Check(preview2.Rows[5].Status.Contains("Академотпуск"), "doc2 AO detected as academic leave");
+        Check(preview2.Save() == 4, "doc2 saves 4 active students across 2 groups");
+
+        // Сортировка предпросмотра по группам и безопасный массовый выбор IncludeMany (не включает выбывших, дубликаты и ошибки).
+        var unsorted = parse([
+            PText("Группа 21ид"),
+            new XElement(w + "tbl", TextRow("ФИО"), TextRow("Второв Иван")),
+            PText("Группа 11-ак"),
+            new XElement(w + "tbl",
+                TextRow("ФИО", "Дата рождения", "Примечание"),
+                TextRow("Первов Петр", "01.01.2010", ""),
+                TextRow("Первов Петр", "01.01.2010", ""),
+                Row(Cell(PText("Выбывший Олег", strike: true)), Cell(PText("01.01.2010", strike: true)), Cell(PText("Отч"))),
+                TextRow("Ошибочный Иван", "99.99.2010", ""))
+        ]);
+        var sortedPreview = new StudentImport(unsorted);
+        Check(sortedPreview.Rows[0].Student.GroupName == "11 АК" && sortedPreview.Rows[4].Student.GroupName == "21 ИД",
+            "multi-group preview sorted and formatted to unified group style");
+        var group11Ak = sortedPreview.Rows.Where(r => r.Student.GroupName == "11 АК").ToList();
+        sortedPreview.IncludeMany(group11Ak, false);
+        Check(group11Ak.All(r => !r.Included), "IncludeMany clears entire group");
+        sortedPreview.IncludeMany(group11Ak, true);
+        Check(group11Ak[0].Included && !group11Ak[1].Included && !group11Ak[2].Included && !group11Ak[3].Included,
+            "IncludeMany includes only eligible rows, skipping duplicate, inactive and invalid rows");
     }
 
     private static void Check(bool condition, string scenario)

@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using MedSystem.App.UI;
+using MedSystem.Core;
 using MedSystem.Data.Repositories;
 
 namespace MedSystem.App.Pages
@@ -107,7 +108,7 @@ namespace MedSystem.App.Pages
             {
                 MinWidth = 400,
                 Header = "Название группы",
-                PlaceholderText = "Например: 11-ИС-А",
+                PlaceholderText = "Например: 11 ПП",
                 Text = existing?.Name ?? "",
                 MaxLength = 64,
             };
@@ -119,7 +120,7 @@ namespace MedSystem.App.Pages
             if (await dialog.ShowAsync() != ContentDialogResult.Primary)
                 return;
 
-            var name = box.Text.Trim();
+            var name = StudentDocxReader.FormatGroupName(box.Text);
             if (name.Length == 0)
             {
                 await Dialogs.MessageAsync(this, "Ошибка", "Название группы не может быть пустым.");
@@ -204,9 +205,15 @@ namespace MedSystem.App.Pages
                 var count = GroupRepository.GetStudentCount(id);
                 if (count > 0)
                 {
-                    await Dialogs.MessageAsync(this,
-                        "Группа не пуста",
-                        $"В группе «{row.Name}» {count} студент(ов). Сначала восстановите или переместите их отдельно.");
+                    if (await Dialogs.ConfirmAsync(this, "Удаление группы со студентами",
+                        $"В группе «{row.Name}» находится {count} студент(ов).\n\nГруппа и все её студенты будут перемещены в корзину (их можно восстановить из корзины в течение срока хранения). Продолжить?",
+                        "В корзину"))
+                    {
+                        var moved = GroupRepository.MoveToTrashWithStudents(id);
+                        await Dialogs.MessageAsync(this, "Группа перемещена в корзину",
+                            $"Группа «{row.Name}» и её студенты ({moved}) перемещены в корзину.");
+                        LoadData();
+                    }
                     return;
                 }
 
@@ -223,15 +230,19 @@ namespace MedSystem.App.Pages
 
         private async void IncrementButton_Click(object sender, RoutedEventArgs e)
         {
-            if (!await Dialogs.ConfirmAsync(this, "Перевод на следующий курс",
-                "Группы 1–3 курсов перейдут на следующий курс. Группы 4-го курса вместе с активными студентами попадут в архив с причиной «Выпуск». Выполнить ежегодный перевод?", "Перевести"))
+            var alreadyDone = GroupRepository.IsAcademicYearAlreadyAdvanced();
+            var message = alreadyDone
+                ? "Перевод на следующий курс в этом учебном году уже выполнялся.\n\nГруппы 1–3 курсов перейдут ещё на один курс вперёд, а группы 4-го курса вместе с активными студентами попадут в архив с причиной «Выпуск». Всё равно выполнить перевод?"
+                : "Группы 1–3 курсов перейдут на следующий курс. Группы 4-го курса вместе с активными студентами попадут в архив с причиной «Выпуск». Выполнить ежегодный перевод?";
+
+            if (!await Dialogs.ConfirmAsync(this, "Перевод на следующий курс", message, "Перевести"))
                 return;
 
             try
             {
-                var count = GroupRepository.IncrementFirstDigitInAllGroups();
+                var count = GroupRepository.IncrementFirstDigitInAllGroups(force: alreadyDone);
                 await Dialogs.MessageAsync(this, "Готово",
-                    count > 0 ? $"Обновлено групп: {count}" : "Перевод уже выполнен или нет подходящих групп.");
+                    count > 0 ? $"Обновлено групп: {count}" : "Нет подходящих групп для перевода.");
                 LoadData();
             }
             catch (Exception ex)

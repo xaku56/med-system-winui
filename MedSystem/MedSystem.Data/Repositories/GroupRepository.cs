@@ -106,6 +106,38 @@ public static class GroupRepository
 
     public static void MoveToTrash(long id) => TrashRepository.MoveToTrash("group", id);
 
+    /// <summary>Перемещает группу в корзину вместе со всеми её неудалёнными студентами.</summary>
+    public static int MoveToTrashWithStudents(long id)
+    {
+        var deletedAt = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        using var conn = Db.Open();
+        using var tx = conn.BeginTransaction();
+
+        int studentCount;
+        using (var students = conn.CreateCommand())
+        {
+            students.CommandText = """
+                UPDATE students SET deleted_at = $deletedAt
+                WHERE group_id = $id AND deleted_at IS NULL
+                """;
+            students.Parameters.AddWithValue("$deletedAt", deletedAt);
+            students.Parameters.AddWithValue("$id", id);
+            studentCount = students.ExecuteNonQuery();
+        }
+
+        using (var group = conn.CreateCommand())
+        {
+            group.CommandText = "UPDATE groups SET deleted_at = $deletedAt WHERE id = $id AND deleted_at IS NULL";
+            group.Parameters.AddWithValue("$deletedAt", deletedAt);
+            group.Parameters.AddWithValue("$id", id);
+            if (group.ExecuteNonQuery() == 0)
+                throw new InvalidOperationException("Группа не найдена или уже находится в корзине.");
+        }
+
+        tx.Commit();
+        return studentCount;
+    }
+
     public static int ArchiveWithStudents(long id, string reason)
     {
         using var conn = Db.Open();
@@ -192,12 +224,22 @@ public static class GroupRepository
         return studentCount;
     }
 
-    public static int IncrementFirstDigitInAllGroups() =>
-        AdvanceAcademicYear(DateTime.Today, manual: true);
+    public static bool IsAcademicYearAlreadyAdvanced() => IsAcademicYearAlreadyAdvanced(DateTime.Today);
+
+    internal static bool IsAcademicYearAlreadyAdvanced(DateTime date)
+    {
+        using var conn = Db.Open();
+        using var check = conn.CreateCommand();
+        check.CommandText = "SELECT value FROM system_info WHERE key = 'last_group_increment_year'";
+        return int.TryParse(check.ExecuteScalar() as string, out var previous) && previous >= date.Year;
+    }
+
+    public static int IncrementFirstDigitInAllGroups(bool force = false) =>
+        AdvanceAcademicYear(DateTime.Today, manual: true, force: force);
 
     public static int CheckAndAutoIncrementGroups() => AdvanceAcademicYear(DateTime.Today);
 
-    internal static int AdvanceAcademicYear(DateTime date, bool manual = false)
+    internal static int AdvanceAcademicYear(DateTime date, bool manual = false, bool force = false)
     {
         var (month, day) = AcademicYearRollover;
         var beforeRollover = date.Date < new DateTime(date.Year, month, day);
@@ -207,18 +249,19 @@ public static class GroupRepository
         using var check = conn.CreateCommand();
         check.CommandText = "SELECT value FROM system_info WHERE key = 'last_group_increment_year'";
         var hasPrevious = int.TryParse(check.ExecuteScalar() as string, out var previous);
-        if (hasPrevious ? previous >= year : beforeRollover && !manual)
+        if (!force && (hasPrevious ? previous >= year : beforeRollover && !manual))
             return 0;
 
         int count = 0;
-        // За четыре пропущенных перевода выпускаются даже первокурсники.
-        var steps = hasPrevious ? Math.Min(4L, (long)year - previous) : 1;
+        // За четыре пропущенных перевода выпускаются даже первокурсники; при принудительном ручном переводе — ровно 1 шаг.
+        var steps = force ? 1L : (hasPrevious ? Math.Min(4L, (long)year - previous) : 1L);
         for (var i = 0; i < steps; i++)
             count += IncrementGroups(conn);
 
+        var recordedYear = hasPrevious ? Math.Max(previous, year) : year;
         using var save = conn.CreateCommand();
         save.CommandText = "INSERT OR REPLACE INTO system_info (key, value) VALUES ('last_group_increment_year', $year)";
-        save.Parameters.AddWithValue("$year", year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        save.Parameters.AddWithValue("$year", recordedYear.ToString(System.Globalization.CultureInfo.InvariantCulture));
         save.ExecuteNonQuery();
         tx.Commit();
         return count;
