@@ -65,7 +65,7 @@ MedSystem/
 │   ├── ThemeHelper.cs / Badges.cs  Управление темой (LocalSettings) и бейджи статусов
 │   ├── Pages/                      Страницы: Home, Settings, Trash и папки Students/, Employees/, Medicines/, Appeals/
 │   ├── UI/                         Общие компоненты: LatestLoad, RecordAction, RecordDetails, RecordFieldsView, DiagnosisPicker, Dialogs, InlineFieldEditor, PreviewToggleButton, QuickSearchDialog, IPageShortcuts, IRecordRefresh
-│   ├── Package.appxmanifest        Манифест MSIX (Identity Name, Publisher, версия 1.3.1.0, runFullTrust)
+│   ├── Package.appxmanifest        Манифест MSIX (Identity Name, Publisher, версия 1.4.0.0, runFullTrust)
 │   └── Properties/PublishProfiles/ Профили публикации win-x86, win-x64, win-arm64
 └── MedSystem.Checks/               Консольные регрессионные проверки (Program.cs, AppealFeatureChecks, MedicalChecks, QuickEditChecks, RecordDetailsChecks, StudentImportChecks, UpgradeVerification)
 ```
