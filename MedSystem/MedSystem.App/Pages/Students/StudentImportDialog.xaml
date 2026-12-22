@@ -4,6 +4,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:MedSystem.App.Pages"
     xmlns:repo="using:MedSystem.Data.Repositories"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    DefaultButton="Primary"
     Title="Импорт студентов" PrimaryButtonText="Импортировать" CloseButtonText="Отмена"
     PrimaryButtonClick="Import_Click">
     <ContentDialog.Resources>
@@ -57,9 +59,21 @@
                                 <GroupStyle.HeaderContainerStyle>
                                     <Style TargetType="ListViewHeaderItem">
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
                                         <Setter Property="Padding" Value="0"/>
                                         <Setter Property="Margin" Value="0"/>
-                                        <Setter Property="MinHeight" Value="36"/>
+                                        <Setter Property="MinHeight" Value="0"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListViewHeaderItem">
+                                                    <ContentPresenter Content="{TemplateBinding Content}"
+                                                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                                      ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
                                     </Style>
                                 </GroupStyle.HeaderContainerStyle>
                                 <GroupStyle.HeaderTemplate>

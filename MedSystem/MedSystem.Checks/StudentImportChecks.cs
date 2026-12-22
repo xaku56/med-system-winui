@@ -146,15 +146,16 @@ public static class StudentImportChecks
 
     private static void VerifyNewFormats(XNamespace w, Func<XElement[], StudentRoster> parse)
     {
-        XElement Run(string text, bool strike = false, string? color = null)
+        XElement Run(string text, bool strike = false, string? color = null, string? highlight = null)
         {
             var rPr = new XElement(w + "rPr");
             if (strike) rPr.Add(new XElement(w + "strike"));
             if (color != null) rPr.Add(new XElement(w + "color", new XAttribute(w + "val", color)));
+            if (highlight != null) rPr.Add(new XElement(w + "highlight", new XAttribute(w + "val", highlight)));
             return new XElement(w + "r", rPr.HasElements ? rPr : null, new XElement(w + "t", text));
         }
         XElement P(params XElement[] runs) => new(w + "p", runs);
-        XElement PText(string text, bool strike = false, string? color = null) => P(Run(text, strike, color));
+        XElement PText(string text, bool strike = false, string? color = null, string? highlight = null) => P(Run(text, strike, color, highlight));
         XElement Cell(params XElement[] paragraphs) => new(w + "tc", paragraphs);
         XElement Row(params XElement[] cells) => new(w + "tr", cells);
         XElement TextRow(params string[] values) => Row(values.Select(v => Cell(PText(v))).ToArray());
@@ -310,6 +311,75 @@ public static class StudentImportChecks
         sortedPreview.IncludeMany(group11Ak, true);
         Check(group11Ak[0].Included && !group11Ak[1].Included && !group11Ak[2].Included && !group11Ak[3].Included,
             "IncludeMany includes only eligible rows, skipping duplicate, inactive and invalid rows");
+
+        // Формат 3 (архитектурное/дизайнерское отделение): пометки в ФИО (*, 11 кл., бюдж, ком, перевод на бюджет),
+        // жёлтая заливка выбывших без зачёркивания, переводы в примечании («В 23гдк»), «В ак отп» / «Выход из акад отп».
+        var doc3 = parse([
+            PText("Группа 31 АРХ (07.02.01)"),
+            new XElement(w + "tbl",
+                TextRow("№", "Прописка", "Дата рождения", "ФИО студента", "Примечание"),
+                TextRow("1.", "Примерск", "15.09.2009", "Звездова Мария Исаевна*", "пр. 308/у от 15.08.25"),
+                TextRow("2.", "Примерск", "03.11.2009", "Примерский Никита Денисович бюдж(пр. 268/у от 28.08.2026)", ""),
+                TextRow("3.", "Образцовск", "01.11.2007", "Классов Тимур Арамович (ком) 11 кл.", ""),
+                TextRow("4.", "Примерск", "12.01.2009", "Веригова Анна Артуровна ком", ""),
+                TextRow("5.", "Образцовск", "27.04.2007", "Тестовый Данила Андреевич перевод на бюджет 27.11.24", ""),
+                TextRow("6.", "Примерск", "30.07.2008", "Составной Вадим Васиф оглы", ""),
+                Row(
+                    Cell(PText("7.")),
+                    Cell(PText("Примерск")),
+                    Cell(PText("13.10.2006")),
+                    Cell(P(Run("Частичная Дарья "), Run("Дмитриевна", highlight: "cyan"), Run(" 11 кл. (ком)"))),
+                    Cell(PText(""))),
+                TextRow("8.", "Примерск", "13.08.2008", "Вернувшаяся Светлана Михайловна", "из акад.отп 274/у от 31.08.2026"),
+                TextRow("9.", "Образцовск", "18.02.2009", "Вышедший Тимофей Дмитриевич", "Выход из акад отп"),
+                Row(
+                    Cell(PText("")),
+                    Cell(PText("Примерск")),
+                    Cell(PText("07.06.2008")),
+                    Cell(PText("Летняя Елизавета Андреевна*", color: "FF0000")),
+                    Cell(PText("В ак отп с 28.09.26"))),
+                Row(
+                    Cell(PText("")),
+                    Cell(PText("Примерск", color: "FF0000")),
+                    Cell(PText("09.06.2006", color: "FF0000")),
+                    Cell(PText("Фамильная (Прежняя) Ирина Андреевна", color: "FF0000")),
+                    Cell(PText("Акад.отпуск пр. 72/у 16.03.26"))),
+                Row(
+                    Cell(PText("")),
+                    Cell(PText("Примерск", highlight: "yellow")),
+                    Cell(PText("23.08.2008", highlight: "yellow")),
+                    Cell(PText("Весенняя Сабина Олеговна", highlight: "yellow")),
+                    Cell(PText("В 23гдк 337/у от 30.09.26"))),
+                Row(
+                    Cell(PText("")),
+                    Cell(PText("Тестоград", highlight: "yellow")),
+                    Cell(PText("26.10.2007", highlight: "yellow")),
+                    Cell(PText("Выделенная Мария Вячеславовна", highlight: "yellow")),
+                    Cell(PText(""))))
+        ]);
+
+        Check(doc3.Students.Count == 13, $"doc3 expected 13 students, got {doc3.Students.Count}");
+        Check(doc3.Students[0] is { LastName: "Звездова", FirstName: "Мария", MiddleName: "Исаевна" }, "doc3 strips asterisk from name");
+        Check(doc3.Students[1] is { LastName: "Примерский", FirstName: "Никита", MiddleName: "Денисович" }, "doc3 strips budget and order tail");
+        Check(doc3.Students[2] is { LastName: "Классов", FirstName: "Тимур", MiddleName: "Арамович" }, "doc3 strips (ком) and 11 кл.");
+        Check(doc3.Students[3] is { LastName: "Веригова", FirstName: "Анна", MiddleName: "Артуровна" }, "doc3 strips trailing ком");
+        Check(doc3.Students[4] is { LastName: "Тестовый", FirstName: "Данила", MiddleName: "Андреевич" }, "doc3 strips перевод на бюджет tail");
+        Check(doc3.Students[5] is { LastName: "Составной", FirstName: "Вадим", MiddleName: "Васиф оглы" }, "doc3 preserves compound patronymic оглы");
+        Check(doc3.Students[6] is { LastName: "Частичная", FirstName: "Дарья", MiddleName: "Дмитриевна" }, "doc3 preserves numbered student with partial highlight");
+        Check(doc3.Students[10] is { LastName: "Фамильная", FirstName: "Ирина", MiddleName: "Андреевна" }, "doc3 strips former surname in parentheses");
+
+        var preview3 = new StudentImport(doc3);
+        Check(preview3.Rows.Take(9).All(r => r.Included && r.Error.Length == 0),
+            "doc3 active students including returns from academic leave pass validation and stay included");
+        Check(!preview3.Rows[9].Included && preview3.Rows[9].Status.Contains("Академотпуск"),
+            "doc3 'В ак отп' detected as academic leave");
+        Check(!preview3.Rows[10].Included && preview3.Rows[10].Status.Contains("Академотпуск"),
+            "doc3 'Акад.отпуск' detected as academic leave");
+        Check(!preview3.Rows[11].Included && preview3.Rows[11].Status.Contains("Выбыл / отчислен"),
+            "doc3 yellow-highlighted transfer-out row excluded");
+        Check(!preview3.Rows[12].Included && preview3.Rows[12].Status.Contains("Выбыл / отчислен"),
+            "doc3 yellow-highlighted unnumbered row without note excluded");
+        Check(preview3.CanSave && preview3.Save() == 9, "doc3 saves all 9 active students cleanly");
     }
 
     private static void Check(bool condition, string scenario)
